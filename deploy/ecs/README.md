@@ -3,12 +3,82 @@
 - Host: `101.37.90.139` (`i-bp1cgr3znqcdryh1beuw`).
 - Public origin: `https://ek.syncmind.cn`.
 - Server directory: `/data/services/ek`.
-- Uploaded repository snapshot: `eecfe4b3`.
-- Runtime: official WeKnora `v0.8.3` release images, release revision
-  `3e22822c1d2397be730c458c7539d0eb8c113a24`. The uploaded newer source snapshot
-  is retained for maintenance; it is not a locally compiled runtime.
+- Deployed repository snapshot: `804ec516c673c95a4da4bc2e47f2f35c2321b6e4` (`main`).
+- Runtime: `ek-app:804ec516`, `ek-ui:804ec516`, and `ek-docreader:804ec516`,
+  built from that snapshot on the previously verified v0.8.3 runtime bases.
 - Services: frontend, app, docreader, ParadeDB, Redis.
 - Docker/containerd storage is on the server's `/data` disk.
+
+## Public product presentation
+
+[EK product introduction](https://ek.syncmind.cn/intro) is a standalone HTML
+file served by the HTTPS server block in `/etc/nginx/sites-available/ek.syncmind.cn`.
+Keep these exact routes when replacing the virtual host.
+
+```nginx
+location = /intro {
+    alias /var/www/ek/intro.html;
+    default_type text/html;
+    charset utf-8;
+    expires -1;
+}
+
+location = /intro/ {
+    return 301 /intro;
+}
+```
+
+For updates, copy only `docs/solutions/EK企业智能知识库产品介绍.html` to a staging
+file on the host, then atomically replace `/var/www/ek/intro.html` (mode `0644`).
+Compare the SHA-256 of the HTTPS response with the source file. HTML updates
+require no Nginx reload or application rebuild. Keep the rest of `docs/` outside
+the web root.
+
+## Current release — 2026-11-02
+
+The full application was manually upgraded from the v0.8.3 backend and
+`fb97179f` frontend to `804ec516`. No automated deployment pipeline was added.
+
+- Release directory: `/data/services/ek/releases/804ec516`.
+- `/data/services/ek/source` now links to that release's `source` directory;
+  `ekctl` and the existing backup script continue to use the same paths.
+- The backend was compiled with Go 1.27.1 and the `anydoc` build tag, including
+  the updated pinned Rust parser. The unchanged BrowserSkill and DuckDB runtime
+  assets were retained from the verified base image. Docreader's dependencies
+  and protobuf contract were unchanged; its Python source was updated.
+- Production `.env`, configuration, resource limits, loopback ports, and named
+  volumes were preserved. PostgreSQL and Redis containers were not recreated.
+- Migrations 119–128 passed on a restored database copy before deployment.
+  Production now reports version `128`, `dirty=false`.
+- Consistent pre-upgrade backup, taken with application writers stopped:
+  `/data/services/ek/backups/20261102-200917`. The database dump and uploaded-file
+  archive were checked before switching versions.
+- Previous source/configuration: `releases/804ec516/previous-source`.
+  Previous image references: `releases/804ec516/compose.override.before.yml`.
+  The previous images remain available locally.
+
+Validation passed: frontend production build and type checks, 12 frontend
+tests, 46 Docreader tests, public HTTPS and asset delivery, administrator login,
+invitation-only registration, anonymous API rejection, knowledge-base/model/
+system/agent/automation/notification APIs, Redis authentication, and a real Word
+document parsed through Docreader gRPC. The live system API reports the exact
+release commit; public HTML matches the local build. Model inference was not
+part of these deployment checks.
+
+Release-specific smoke checks and build logs are stored in the release directory:
+
+```sh
+python3 /data/services/ek/releases/804ec516/verify-release.py
+/data/services/ek/ekctl ps
+```
+
+This was a database upgrade, so the frontend-only rollback instructions below
+are insufficient for reverting the full release. A full rollback requires a
+maintenance window, the saved source/configuration and images, and restoration
+of the matching database/files backup; restoring that backup discards writes
+made after it. Restore PostgreSQL into a database created from `template0` to
+avoid conflicts with ParadeDB objects inherited from `template1`. Preserve
+`SYSTEM_AES_KEY` and do not delete Docker volumes.
 
 ## Verified state — 2026-10-21 00:13 Asia/Shanghai
 
