@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 	"gorm.io/gorm"
@@ -24,6 +25,17 @@ func NewKnowledgeBaseRepository(db *gorm.DB) interfaces.KnowledgeBaseRepository 
 
 // CreateKnowledgeBase creates a new knowledge base
 func (r *knowledgeBaseRepository) CreateKnowledgeBase(ctx context.Context, kb *types.KnowledgeBase) error {
+	if access.KBPolicyPreviewEnabled() && !kb.IsTemporary {
+		caller := types.CallerFromContext(ctx)
+		isCreator := caller.TenantID == kb.TenantID && caller.UserID != "" && caller.UserID == kb.CreatorID && !types.IsSyntheticUserID(caller.UserID)
+		if !isCreator && !access.IsReservedClone(ctx, kb) {
+			return access.ErrForbidden
+		}
+		if _, machine := types.TenantAPIKeyScopeFromContext(ctx); machine {
+			return access.ErrForbidden
+		}
+		return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return createKBWithPolicy(tx, kb) })
+	}
 	return r.db.WithContext(ctx).Create(kb).Error
 }
 

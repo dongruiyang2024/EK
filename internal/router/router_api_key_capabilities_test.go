@@ -684,3 +684,28 @@ func policyHasCapability(policy middleware.APIKeyRoutePolicy, cap types.APIKeyCa
 	}
 	return false
 }
+
+func TestKBPolicyRoutesAreOptInAndJWTOnly(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const path = "/api/v1/knowledge-bases/:id/permissions"
+	for _, flag := range []string{"", "true"} {
+		t.Setenv("EK_KB_PERMISSIONS_PREVIEW", flag)
+		g := &rbacGuards{}
+		engine := gin.New()
+		RegisterKnowledgeBaseRoutes(engine.Group("/api/v1"), &handler.KnowledgeBaseHandler{}, g)
+		for _, method := range []string{http.MethodGet, http.MethodPut} {
+			found := false
+			for _, route := range engine.Routes() {
+				if route.Path == path && route.Method == method {
+					found = true
+				}
+			}
+			if found != (flag == "true") {
+				t.Fatalf("unexpected %s registration, preview=%q", method, flag)
+			}
+			if _, ok := g.apiKeyAuthorizer.Lookup(method, path); ok {
+				t.Fatalf("%s must not grant access to API keys", method)
+			}
+		}
+	}
+}

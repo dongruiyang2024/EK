@@ -180,7 +180,7 @@
                   </button>
                   <template #content>
                     <div class="popup-menu" @click.stop>
-                      <div class="popup-menu-item" @click.stop="handleTogglePinById(kb.id)">
+                      <div v-if="documentActions(kb.document_rights)?.read !== false" class="popup-menu-item" @click.stop="handleTogglePinById(kb.id)">
                         <t-icon class="menu-icon" :name="kb.is_pinned ? 'pin-filled' : 'pin'" />
                         <span>{{ kb.is_pinned ? $t('knowledgeList.pin.unpin') : $t('knowledgeList.pin.pin') }}</span>
                       </div>
@@ -194,7 +194,7 @@
                           <t-icon class="menu-icon" name="setting" />
                           <span>{{ $t('knowledgeBase.settings') }}</span>
                         </div>
-                        <div class="popup-menu-item delete" @click.stop="handleDeleteById(kb.id)">
+                        <div v-if="documentActions(kb.document_rights)?.read !== false" class="popup-menu-item delete" @click.stop="handleDeleteById(kb.id)">
                           <t-icon class="menu-icon" name="delete" />
                           <span>{{ $t('common.delete') }}</span>
                         </div>
@@ -412,7 +412,7 @@
                   </button>
                   <template #content>
                     <div class="popup-menu" @click.stop>
-                      <div class="popup-menu-item" @click.stop="handleTogglePin(kb)">
+                      <div v-if="documentActions(kb.document_rights)?.read !== false" class="popup-menu-item" @click.stop="handleTogglePin(kb)">
                         <t-icon class="menu-icon" :name="kb.is_pinned ? 'pin-filled' : 'pin'" />
                         <span>{{ kb.is_pinned ? $t('knowledgeList.pin.unpin') : $t('knowledgeList.pin.pin') }}</span>
                       </div>
@@ -425,7 +425,7 @@
                           <t-icon class="menu-icon" name="setting" />
                           <span>{{ $t('knowledgeBase.settings') }}</span>
                         </div>
-                        <div class="popup-menu-item delete" @click.stop="handleDelete(kb)">
+                        <div v-if="documentActions(kb.document_rights)?.read !== false" class="popup-menu-item delete" @click.stop="handleDelete(kb)">
                           <t-icon class="menu-icon" name="delete" />
                           <span>{{ $t('common.delete') }}</span>
                         </div>
@@ -733,6 +733,7 @@ import ResourceListToolbar from '@/components/ResourceListToolbar.vue'
 import { matchesResourceQuery } from '@/utils/resourceListSearch'
 import ResourceOriginBadge from '@/components/ResourceOriginBadge.vue'
 import { shouldShowResourceOriginBadge } from '@/utils/card-list-badge'
+import { documentActions } from './settings/permissionDraft'
 import { permissionCanManageKB } from '@/utils/kbPermission'
 import ContextualGuide from '@/components/ContextualGuide.vue'
 import ResourceSortControl from '@/components/ResourceSortControl.vue'
@@ -784,6 +785,7 @@ const kbRecentsCount = computed(
 )
 
 interface KB {
+  document_rights?: number;
   id: string;
   name: string;
   description?: string;
@@ -1263,6 +1265,8 @@ const handleSettings = (kb: KB) => {
 // those as tenant-owned (Admin+ may manage) so existing KBs aren't
 // suddenly unmanageable for everyone.
 function canManageKBCard(kb: KB): boolean {
+  const actions = documentActions(kb.document_rights)
+  if (actions) return actions.manage
   // Shared-space cards carry the org-share permission; when it exists it is
   // the only signal that counts. A read-only (viewer) or editor share must
   // not surface Settings/Delete even when the browsing user is an admin of
@@ -1281,6 +1285,8 @@ function canManageKBCard(kb: KB): boolean {
 }
 
 function canDuplicateKBCard(kb: any): boolean {
+  const actions = documentActions(kb.document_rights)
+  if (actions) return actions.read && actions.manage
   return authStore.hasRole('contributor') && kb.isMine !== false
 }
 
@@ -1463,6 +1469,7 @@ const requestDelete = (kb: KB) => {
 }
 
 const isInitialized = (kb: KB) => {
+  if (documentActions(kb.document_rights)?.read === false) return true
   // LLM (summary) model is always required
   if (!kb.summary_model_id || kb.summary_model_id === '') return false
   // Embedding model only required when RAG indexing is enabled (vector or keyword)
@@ -1481,6 +1488,9 @@ const hasUninitializedKbs = computed(() => {
 })
 
 const handleCardClick = (kb: KB) => {
+  const actions = documentActions(kb.document_rights)
+  if (actions && !actions.read) return handleSettings(kb)
+  if (actions && !actions.manage) return goDetail(kb.id)
   // Track this open in the per-user "recent" list before navigating —
   // matches the user mental model "this is what I last worked on".
   pins.touchRecent('kb', kb.id)

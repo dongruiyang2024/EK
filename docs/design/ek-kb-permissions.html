@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>售后服务手册 · 访问权限 · EK 演示</title>
+<style>
+/* SinanPilot workspace and order-detail palette. All assets are local. */
+:root{
+  --canvas:#f2f3f5; --surface:#fff; --tint:#f8fafc; --muted:#f1f5f9;
+  --border:#e2e8f0; --rule:#edf1f6; --outline:#cbd5e1;
+  --title:#020617; --text:#0f172a; --ink:#334155; --secondary:#475569; --label:#607087;
+  --brand:#5666d4; --link:#4350b0; --blue:#f3f5ff; --selected:#e7ebff;
+  --green:#047857; --mint:#ecfdf5; --rose:#be3448; --rose-bg:#fff1f2;
+ --ease:cubic-bezier(.2,.8,.3,1);
+  --duration-fast:120ms; --duration-base:170ms; --duration-slide:240ms;
+  font:13px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--text);background:var(--canvas);font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,dl,dd,ul{margin:0}
+button,input,a{color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+button,a{cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:0;background:none;border:0;text-decoration:none;border-radius:8px;transition:color var(--duration-fast) var(--ease),background-color var(--duration-fast) var(--ease),border-color var(--duration-fast) var(--ease)}
+button:hover,a:hover{background:var(--tint);color:var(--title)}
+button:disabled{cursor:not-allowed;opacity:.5}
+button:not(:disabled):active,a:active{background:var(--selected);color:var(--link)}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+[hidden]{display:none!important}
+svg{display:block;width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+b,h1,h2,h3,strong{font-weight:600}
+h1,h2{font-size:20px;line-height:28px;color:var(--title)}
+h3{font-size:14px;line-height:22px}
+small,.small{font-size:12px;color:var(--label)}
+.sub{color:var(--label)}
+.flex,.between,.person,.tabs,.buttons,.nav,.search,.fields,.perm,.tab,.setting,.summaries,.member-meta{display:flex;align-items:center}
+.flex{gap:8px}.between{justify-content:space-between;gap:12px}.buttons{gap:8px;flex-shrink:0}
+.btn,.square{min-height:30px;border:1px solid var(--border);background:var(--surface);padding:4px 11px;color:var(--ink);font-weight:500;font-size:12px}
+.btn svg{width:14px;height:14px}
+.btn:hover,.square:hover{border-color:var(--outline)}
+.primary{background:var(--brand);color:var(--surface);border-color:var(--brand)}
+.primary:hover{background:var(--link);border-color:var(--link);color:var(--surface)}
+.icon,.square{width:30px;height:30px;color:var(--label);padding:0;flex:none}
+.icon:hover{background:var(--muted)}
+.text{color:var(--link);padding:5px 8px;font-weight:500}
+.text:hover{color:var(--link);background:var(--blue)}
+.tag{display:inline-flex;align-items:center;width:fit-content;gap:5px;padding:3px 8px;background:var(--muted);font-size:12px;line-height:18px;color:var(--secondary);font-weight:500;border-radius:8px;white-space:nowrap}
+.tag.fixed{background:var(--blue);color:var(--link)}
+.tag.deny{background:var(--rose-bg);color:var(--rose)}
+.avatar,.book,.logo,.file-icon{width:32px;height:32px;border-radius:50%;font-size:13px;font-weight:600;display:grid;place-items:center;background:var(--selected);color:var(--link);flex:none}
+.c1{background:var(--mint);color:var(--green)}.c2{background:var(--muted);color:var(--ink)}
+.logo{background:var(--brand);border-radius:10px;color:var(--surface)}
+.logo svg{width:25px;height:25px;stroke-width:2.25}
+body{padding:6px;display:grid;grid-template-columns:216px minmax(0,1fr);gap:6px;min-height:100dvh}
+aside,.panel{background:var(--surface);border-radius:8px}
+aside{position:sticky;top:6px;height:calc(100dvh - 12px);display:flex;flex-direction:column;gap:3px;padding:12px 9px 10px;overflow:auto}
+.identity{margin:6px 3px 19px;gap:3px}
+.identity b{font-size:15px;white-space:nowrap;letter-spacing:-.3px}
+.caption{color:var(--label);font-size:12px;margin:16px 10px 7px}
+.nav{gap:12px;justify-content:flex-start;min-height:38px;padding:8px 11px;font-size:13px;color:var(--ink)}
+.nav svg{color:var(--secondary);stroke-width:1.6}
+.nav[aria-current]{background:var(--blue);color:var(--link);font-weight:600}
+.nav[aria-current] svg{color:var(--link)}
+.spacer{flex:1;min-height:18px}
+.profile{gap:10px;border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:10px;line-height:1.45}
+.profile small{display:block}
+body.compact{grid-template-columns:62px minmax(0,1fr)}
+.compact aside :is(.nav span,.caption,.profile div,.identity .flex){display:none}
+.compact :is(.identity,.nav,.profile){justify-content:center}
+.compact .profile{border:0}
+main{min-width:0;display:flex;flex-direction:column;gap:8px}
+.hero{padding:22px 24px 16px}
+.hero .person{gap:13px}
+.book{color:var(--link);background:var(--blue);border-radius:10px;width:42px;height:42px}
+.book svg{width:23px;height:23px}
+.hero h1{font-size:19px}
+.hero .sub{margin-top:4px}
+.fields{gap:24px;flex-wrap:wrap;color:var(--ink)}
+.fields div{display:flex;align-items:center;gap:9px}
+.fields dt{color:var(--label)}
+.defaults{margin-top:18px;padding:12px 16px;border:1px solid var(--border);border-radius:8px}
+.defaults .cap{display:flex;align-items:center;gap:8px;font-weight:550}
+.defaults .cap svg{color:var(--label)}
+.defaults .text{font-size:12px}
+.main-panel{flex:1;padding:0 24px 20px;min-width:0}
+@media(min-width:961px) and (max-height:830px){td{padding-block:9px}}
+.toolbar{min-height:62px}
+.tabs{gap:24px;overflow:auto;scrollbar-width:none}
+.tab{position:relative;flex:none;min-height:46px;color:var(--label);font-weight:500;border-radius:0;gap:6px}
+.tab:hover{background:transparent;color:var(--link)}
+.tab[aria-pressed="true"]{color:var(--link);font-weight:600}
+.tab[aria-pressed="true"]:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brand)}
+.tab:focus-visible{outline-offset:-2px}
+.tab .num{font-size:12px;padding:0 5px;background:var(--muted);color:var(--secondary);border-radius:5px;font-weight:500}
+.tab[aria-pressed="true"] .num{background:var(--blue);color:var(--link)}
+.toolbar .tab{min-height:54px}
+.search{padding:0 10px;gap:7px;border-radius:8px;border:1px solid var(--border);color:var(--label);background:var(--surface);min-width:0}
+.search svg{width:15px;height:15px}
+.search input{width:164px;min-width:0;padding:0;border:0;height:32px;background:transparent;color:var(--text);border-radius:4px;outline-offset:0}
+.search input::placeholder{color:var(--label)}
+.search:focus-within{box-shadow:0 0 0 2px var(--muted);border-color:var(--outline)}
+.search input:focus-visible{outline:0;box-shadow:0 1px var(--brand)}
+.members{border:1px solid var(--border);border-radius:8px}
+.matrix{border-collapse:separate;border-spacing:0;width:100%;text-align:center;table-layout:fixed;overflow-wrap:anywhere}
+th{background:var(--tint);color:var(--label);font-weight:500;padding:10px 4px;font-size:12px}
+td{padding:11px 4px;border-top:1px solid var(--rule)}
+th:first-child,td:first-child{padding-left:18px;text-align:left;width:21%}
+th:first-child{border-top-left-radius:8px}
+th:nth-child(2){width:14%}
+th:last-child{width:17%;border-top-right-radius:8px}
+th:last-child,td:last-child{text-align:right;padding-right:16px}
+tbody tr:hover{background:var(--tint)}
+.person{gap:10px;line-height:1.5;text-align:left;justify-content:flex-start}
+.person:hover{background:none}
+.person b{display:block;font-size:14px}
+td .person:hover b{color:var(--link)}
+.person small{display:block;margin-top:2px}
+.yes,.dash{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.yes{color:var(--link);background:var(--blue);border-radius:50%;width:22px;height:22px}
+.yes svg{width:14px;height:14px;stroke-width:2.35}
+.dash{width:9px;height:1px;background:var(--outline)}
+.actions{display:flex;gap:7px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.actions .text{font-size:12px}
+.actions .text svg{width:14px;height:14px}
+.mobile{display:none}
+#history,#help{padding:22px 24px}
+#help details{border-bottom:1px solid var(--rule);padding:17px 0}
+summary{cursor:pointer;font-size:14px;color:var(--ink);font-weight:550}
+details p{padding:8px 0 0 18px;color:var(--secondary);max-width:760px;line-height:1.9}
+.empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:54px 8px;color:var(--label)}
+.empty>svg{width:26px;height:26px;margin-bottom:5px}
+.empty h3{color:var(--ink)}
+.action-log{padding:18px 0;border-bottom:1px solid var(--rule);align-items:flex-start;gap:12px}
+.action-log .copy{flex:1;overflow-wrap:anywhere}
+.action-log p{margin:6px 0 0}
+.action-log time{font-size:12px;color:var(--label)}
+.action-log .from{color:var(--label)}
+.members:not([data-state="filled"]) table,.members:not([data-state="loading"]) [data-when="loading"],
+.members:not([data-state="empty"]) [data-when="empty"],.members:not([data-state="error"]) [data-when="error"]{display:none}
+.skeleton{height:514px;background:repeating-linear-gradient(to bottom,transparent 0 17px,var(--muted) 17px 42px,transparent 42px 64px);margin-inline:18px}
+
+/* The header stays in view. Preview and editing use one sheet, never stacked dialogs. */
+body:has(dialog[open]){overflow:hidden}
+dialog{position:fixed;inset:0 0 0 auto;width:75vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-left:1px solid var(--border);background:var(--canvas);color:var(--text);box-shadow:-5px 0 20px #0f172a0a;overflow:visible}
+dialog[open]{display:flex;flex-direction:column;animation:enter var(--duration-slide) var(--ease)}
+dialog::backdrop{background:rgba(15,23,42,.21);animation:fade var(--duration-base) ease-out}
+@keyframes enter{from{transform:translateX(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes menu{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,*::backdrop{transition:none!important;animation:none!important}}
+.sheet-head{background:var(--surface);border-radius:0 0 8px 8px;padding:20px 24px 16px;z-index:3;position:relative;flex:none}
+.sheet-head .buttons{gap:4px}
+.sheet-head .fields{font-size:12px}
+.sheet-head .fields dd{font-weight:500}
+.sheet-head .buttons .btn{margin-left:3px}
+.header-info{margin:12px 0 13px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:var(--label)}
+.header-info span{display:inline-flex;gap:7px;align-items:center}
+.header-info svg{width:15px;height:15px}
+.header-info .split,.buttons .split{border-left:1px solid var(--border);height:14px;margin:0 3px}
+.chooser{position:relative;min-width:0;flex:1}
+#member-trigger{padding:4px 7px 4px 4px;margin:-4px;display:flex;gap:9px;max-width:100%;min-width:0;justify-content:flex-start}
+#member-trigger .avatar{width:34px;height:34px;font-size:15px}
+#member-trigger strong{font-size:20px;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#member-trigger .chevron{color:var(--label);transition:transform var(--duration-base)}
+#member-trigger[aria-expanded=true] .chevron{transform:rotate(180deg)}
+#member-trigger[aria-expanded=true]{background:var(--tint)}
+#member-trigger:disabled{opacity:1}
+#member-trigger:disabled .chevron{display:none}
+#chooser{position:absolute;left:-4px;top:calc(100% + 10px);width:min(306px,calc(100vw - 32px));padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:11px;box-shadow:0 8px 30px #0f172a14,0 3px 6px #0f172a0c;animation:menu var(--duration-base) var(--ease);transform-origin:top left}
+#chooser .search{border:0;border-radius:0;border-bottom:1px solid var(--rule);margin:0 1px 5px;padding-bottom:4px;box-shadow:none}
+#chooser input{width:100%;height:34px}
+#chooser input:focus-visible{box-shadow:none;border-radius:0}
+#chooser .search:focus-within{border-color:var(--outline)}
+#options{max-height:min(380px,calc(100dvh - 168px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+[role=option]{display:flex;align-items:center;gap:10px;cursor:pointer;padding:7px 10px;border-radius:6px}
+[role=option] .avatar{width:28px;height:28px;font-size:12px}
+[role=option] b{font-weight:500;flex:1}
+[role=option] small{font-size:12px}
+[role=option][aria-selected=true]{background:var(--blue);color:var(--link)}
+[role=option].pointed{background:var(--muted)}
+[role=option][aria-selected=true].pointed{background:var(--selected)}
+.option-check{width:16px;flex:none;color:var(--brand)}
+.scroll{display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--outline) transparent;flex:1;min-height:0}
+.scroll>.panel{flex:none}
+.scroll>.panel:last-child{flex:1}
+#preview:not([hidden]){flex:1}
+.inset{padding:16px 24px}
+.perm{gap:8px;flex-wrap:wrap}
+.perm svg{width:15px;height:15px}
+.grants{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--border);border-radius:8px}
+.grant{padding:14px 16px;min-width:0}
+.grant+.grant{border-left:1px solid var(--rule)}
+.grant .perm{font-size:13px;color:var(--label);gap:6px}
+.grant strong{font-weight:550;font-size:16px;line-height:24px;margin-top:7px;color:var(--secondary);display:flex;align-items:center;gap:7px}
+.grant strong.on{color:var(--green)}
+.grant strong svg{stroke-width:2}
+.grant strong:not(.on) svg{color:var(--outline)}
+.detail-tabs{position:sticky;top:-8px;z-index:1;background:var(--surface);border-radius:8px 8px 0 0;padding:0 24px;border-bottom:1px solid var(--rule)}
+.detail-tabs .tab{height:46px}
+.content{padding:20px 24px 24px}
+.example{padding:0 16px 18px;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.question{display:flex;align-items:flex-start;justify-content:flex-end;gap:10px;margin:22px 0}
+.question p{background:var(--blue);color:var(--text);padding:9px 14px;border-radius:12px 2px 12px 12px;line-height:1.8;max-width:85%}
+.reply{display:flex;align-items:flex-start;gap:11px;line-height:1.95}
+.reply .logo,.question .avatar{width:30px;height:30px}
+.reply .logo svg{width:22px;height:22px}
+.reply b{font-size:14px;line-height:30px}
+.reply>div{flex:1;min-width:0}
+.reply p{margin-top:5px;max-width:60em;font-size:14px;color:var(--ink)}
+.cite{background:var(--blue);color:var(--link);padding:2px 6px;display:inline-flex;border-radius:5px;align-items:center;font-size:12px;margin-left:4px;line-height:18px;vertical-align:middle}
+button.cite:hover{background:var(--selected);color:var(--link)}
+.cite svg{width:13px;height:13px}
+article{padding:14px 16px;border:1px solid var(--border);border-radius:8px;line-height:1.85}
+article .between{flex-wrap:wrap}
+article p{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);color:var(--ink)}
+article .file-icon{border-radius:7px;background:var(--blue)}
+.reply article{margin-top:14px;max-width:64em}
+#cite[aria-expanded="true"] svg:last-child{transform:rotate(180deg)}
+.locked{color:var(--label);display:flex;align-items:flex-start;gap:7px;padding:14px 0}
+.locked svg{margin-top:2px}
+.edit-panel{padding:20px 24px}
+.edit-panel>h3,.edit-panel>.between{margin-bottom:12px}
+.strategies{display:flex;gap:10px}
+.strategies button{flex:1;border:1px solid var(--border);padding:11px 8px;color:var(--ink);font-weight:500}
+.strategies button[aria-pressed=true]{background:var(--blue);color:var(--link);border-color:var(--brand)}
+.strategies button[data-mode=deny][aria-pressed=true]{background:var(--rose-bg);color:var(--rose);border-color:var(--rose)}
+.setting-list{border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.setting{padding:15px 16px;gap:13px;cursor:pointer}
+.setting+.setting{border-top:1px solid var(--rule)}
+.setting:has(:enabled):hover{background:var(--tint)}
+.setting>svg{color:var(--label);height:18px;width:18px}
+.setting b{font-size:13px;font-weight:500;flex:1}
+.setting:has(:disabled){cursor:default;color:var(--label)}
+.switch{appearance:none;width:32px;height:18px;border-radius:18px;background:var(--outline);padding:2px;margin:0;cursor:inherit;transition:background-color var(--duration-fast);flex:none}
+.switch:before{content:"";display:block;border-radius:50%;width:14px;height:14px;background:var(--surface);transition:transform var(--duration-base) var(--ease)}
+.switch:checked{background:var(--brand)}
+.switch:checked:before{transform:translateX(14px)}
+.switch:disabled{opacity:.52}
+.effect{color:var(--ink);line-height:1.6}
+.effect.warn{color:var(--rose)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;padding:10px 16px;background:var(--ink);color:var(--surface);font-size:13px;border-radius:8px;max-width:90%;pointer-events:none;z-index:6}
+
+@media(min-width:1680px){
+  .hero,.main-panel{padding-inline:32px}
+  .matrix td{padding-block:16px}
+}
+@media(max-width:1120px){
+  body{grid-template-columns:176px minmax(0,1fr)}
+  .main-panel,.hero{padding-inline:16px}
+  .grant{padding:13px 10px}
+  .tabs{gap:16px}
+  .header-info{gap:12px}
+  .fields{gap:16px}
+  .identity b{font-size:14px}
+  .actions{gap:3px}
+  .actions .text svg{display:none}
+  .search input{width:130px}
+  th{padding-inline:2px}
+  th:last-child{width:18%}
+  th:last-child,td:last-child{padding-right:10px}
+}
+@media(max-width:960px){
+  dialog{width:calc(100vw - 56px)}
+  body,body.compact{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  aside{height:auto;position:static;padding:8px 12px;flex-direction:row;align-items:center;gap:8px;overflow:visible}
+  .identity,.compact .identity{margin:0 6px 0 0}
+  .compact aside .identity .flex,.compact aside .nav span{display:flex}
+  .caption,#collapse,.profile,.identity b{display:none}
+  .nav{gap:6px;min-height:36px;padding:8px}
+  .nav svg{width:15px}
+  .hero{padding-block:16px}
+  .sheet-head{padding:16px 20px}
+  .inset,.content,.edit-panel{padding:16px}
+  .detail-tabs{padding:0 16px}
+  .grants .perm{font-size:12px}
+  .grant strong{font-size:14px}
+  .actions .btn{padding-inline:9px}
+  .defaults{padding:10px 12px}
+}
+@media(max-width:740px){
+  body{padding:4px;gap:4px}
+  aside{padding:4px 8px;gap:3px;justify-content:space-between}
+  .identity,.compact .identity{margin:0}
+  .identity .logo{width:26px;height:26px;border-radius:8px}
+  .identity .logo svg{width:21px;height:21px}
+  .nav{padding:0 5px;min-height:44px;font-size:12px}
+  aside .nav svg,.spacer,aside #reset span,.compact aside #reset span{display:none}
+  aside #reset svg{display:block}
+  #reset{width:44px}
+  main,.scroll{gap:5px}
+  .hero,.main-panel,#help,#history{padding:15px 13px}
+  .hero .book{display:none}
+  .hero .between{align-items:flex-start}
+  .hero h1{font-size:17px;line-height:24px}
+  .hero .sub{font-size:12px}
+  .hero .person{min-width:0}
+  .hero .flex{flex-wrap:wrap}
+  .hero .tag{display:none}
+  .btn,.text,.icon,.square,.tab,.search input,.primary{min-height:44px}
+  .btn{padding-inline:10px}
+  .defaults{margin-top:12px;gap:6px;padding:12px;flex-wrap:wrap}
+  .defaults .fields{gap:5px;flex-direction:column;align-items:flex-start}
+  .defaults .cap{font-size:13px}
+  .defaults .text{padding-inline:5px}
+  .defaults .between{align-items:center}
+  .main-panel{padding-top:0}
+  .toolbar{display:block}
+  .toolbar .search{margin:6px 0 12px}
+  .toolbar .tab{min-height:46px;font-size:12px;gap:3px}
+  .toolbar .tabs{justify-content:space-between;gap:5px}
+  .tab .num{font-size:11px;padding:0 4px}
+  .search input{width:100%}
+  .mobile{display:inline-flex}
+  .members{border:0}
+  .matrix,.matrix tbody,.matrix td{display:block}
+  .matrix thead,.matrix td.desktop,.grant .desktop{display:none}
+  .matrix tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 4px;border-top:1px solid var(--rule);align-items:center;padding:13px 0}
+  .matrix td,.matrix td:first-child,.matrix td:last-child{width:auto;padding:0;border:0}
+  .matrix td:last-child{grid-area:1/2}
+  .matrix .mobile{grid-column:1/-1;text-align:left;color:var(--secondary);font-size:12px}
+  .matrix .person{gap:8px;min-height:44px}
+  .matrix .person b{font-size:13px}
+  .matrix tr:first-child{border-top:0}
+  .actions .text,.actions .btn{min-width:44px;padding:0 8px}
+  .actions{gap:3px}
+  .action-log{flex-wrap:wrap}
+  .action-log .copy{min-width:68%}
+  .action-log time{margin-left:44px}
+  dialog{width:100vw;border:0}
+  .sheet-head{padding:12px 15px}
+  #member-trigger strong{font-size:17px}
+  #member-trigger{gap:6px}
+  .sheet-head .icon{width:33px}
+  .header-info{margin:10px 0 9px;gap:9px;font-size:12px}
+  .header-info svg{width:14px}
+  .sheet-head .fields{gap:4px 15px}
+  .sheet-head .fields div{gap:6px}
+  .sheet-head .buttons{gap:2px}
+  .sheet-head .buttons .btn{margin-left:3px}
+  .sheet-head .fields dd{white-space:nowrap}
+  .scroll{padding:5px}
+  .inset,.content,.edit-panel{padding:14px 12px}
+  .grant{padding:11px 2px;text-align:center}
+  .grant .perm,.grant strong{justify-content:center;line-height:1.5}
+  .grant strong{font-size:12px;gap:3px}
+  .grant strong svg{display:none}
+  .grant .perm{flex-direction:column;gap:5px}
+  .detail-tabs{gap:20px;top:-5px;padding-inline:14px}
+  .example{border:0;padding:0 2px 12px}
+  .question{margin:4px 0 17px}
+  .reply,.question{gap:8px}
+  .reply p{font-size:13px;text-wrap:pretty}
+  button.cite{min-height:32px;margin:6px 0 0}
+  .reply article .btn{min-height:36px}
+  .reply .logo,.question .avatar{width:27px;height:27px}
+  .reply article{margin-left:-35px}
+  .strategies{gap:6px}
+  .strategies button{padding-inline:4px;font-size:12px;gap:5px}
+  .strategies button svg{width:14px}
+  .setting{padding:13px 10px;gap:10px}
+  .setting>svg{display:none}
+  .switch{width:36px;height:22px}
+  .switch:before{width:18px;height:18px}
+  .effect{font-size:12px}
+  #chooser input{height:44px}
+  [role=option]{padding-block:9px}
+  .sheet-head h2{font-size:17px}
+}
+@media(max-width:420px){
+  .nav{padding-inline:3px}
+  .sheet-head .split{display:none}
+  .buttons .icon{width:32px}
+  .sheet-head .btn svg,.toolbar .num{display:none}
+  .defaults .cap svg{display:none}
+  .sheet-head .fields{display:grid;gap:0}
+  .hero .btn{white-space:nowrap}
+  #member-trigger .avatar{width:28px;height:28px}
+  .sheet-head .header-info{gap:12px}
+}
+@media(max-width:350px){
+  aside .identity,.compact aside .identity{display:none}
+  .grant .perm{font-size:11px}
+  .grant strong{font-size:11px}
+  .strategies button svg{display:none}
+  .sheet-head .buttons{gap:0}
+  .person small{font-size:11px}
+}
+@media(max-height:510px){
+  .sheet-head{padding-block:10px}
+  .header-info{display:none}
+  .sheet-head .between:last-child{margin-top:6px}
+}
+</style>
+</head>
+<body>
+<!-- Lucide icons
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2025.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+The MIT License (MIT) (for portions derived from Feather)
+
+Copyright (c) 2013-2023 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0;pointer-events:none"><defs>
+<g id="ico-panel"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></g>
+<g id="ico-expand"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m14 9 3 3-3 3"></path></g>
+<g id="ico-eye"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></g>
+<g id="ico-shield"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></g>
+<g id="ico-history"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></g>
+<g id="ico-reset"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></g>
+<g id="ico-help"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><path d="M12 17h.01"></path></g>
+<g id="ico-group"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></g>
+<g id="ico-book"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></g>
+<g id="ico-settings"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></g>
+<g id="ico-search"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></g>
+<g id="ico-prev"><path d="m15 18-6-6 6-6"></path></g>
+<g id="ico-next"><path d="m9 18 6-6-6-6"></path></g>
+<g id="ico-down"><path d="m6 9 6 6 6-6"></path></g>
+<g id="ico-close"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></g>
+<g id="ico-building"><path d="M10 12h4"></path><path d="M10 8h4"></path><path d="M14 21v-3a2 2 0 0 0-4 0v3"></path><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"></path><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"></path></g>
+<g id="ico-edit"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"></path></g>
+<g id="ico-ban"><path d="M4.929 4.929 19.07 19.071"></path><circle cx="12" cy="12" r="10"></circle></g>
+<g id="ico-check"><path d="M20 6 9 17l-5-5"></path></g>
+<g id="ico-chat"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"></path></g>
+<g id="ico-download"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></g>
+<g id="ico-minus"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path></g>
+<g id="ico-ok"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></g>
+<g id="ico-file"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></g>
+<g id="ico-lock"><circle cx="12" cy="16" r="1"></circle><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V7a5 5 0 0 1 10 0v3"></path></g>
+<g id="ico-ek"><path d="M4 4.5h11M4 12h8M4 19.5h11M4 4.5v15M16.5 12l4.5-7.5M16.5 12l4.5 7.5"/></g>
+</defs></svg>
+<aside aria-label="知识库设置">
+  <div class="identity between"><div class="flex"><span class="logo" data-icon="ek"></span><b>EK 知识空间</b></div>
+    <button class="icon" id="collapse" data-icon="panel" aria-label="收起侧栏" title="收起侧栏"></button></div>
+  <div class="caption">知识库设置</div>
+  <button class="nav" data-page="access" aria-current="page" title="访问权限" data-icon="shield"><span>访问权限</span></button>
+  <button class="nav" id="open-preview" title="成员视角" data-icon="eye"><span>成员视角</span></button>
+  <button class="nav" data-page="history" title="变更记录" data-icon="history"><span>变更记录</span></button>
+  <div class="spacer"></div>
+  <button class="nav" data-page="help" title="权限说明" data-icon="help"><span>权限说明</span></button>
+  <button class="nav" id="reset" aria-label="重置演示" title="重置演示" data-icon="reset"><span>重置演示</span></button>
+  <div class="profile flex"><span class="avatar">陈</span><div>陈佳宁<small>知识库管理人</small></div></div>
+</aside>
+<main>
+  <header class="panel hero">
+    <div class="between">
+      <div class="person">
+        <div class="book" data-icon="book"></div>
+        <div>
+          <div class="flex"><h1>售后服务手册</h1><span class="tag">文档库</span></div>
+          <p class="sub">客户服务部　/　知识库设置</p>
+        </div>
+      </div>
+    </div>
+    <div class="defaults between" id="defaults">
+      <div class="fields">
+        <div class="cap" data-icon="group">空间默认权限</div>
+        <span id="default-description"></span>
+      </div>
+      <button id="set-default" class="btn" data-icon="settings">修改默认权限</button>
+    </div>
+  </header>
+  <section id="access" class="panel main-panel">
+    <div class="between toolbar">
+      <div class="tabs" id="filters" role="group" aria-label="按权限来源筛选"></div>
+      <label class="search" data-icon="search"><input type="search" id="query" autocomplete="off" aria-label="搜索成员" placeholder="搜索成员"></label>
+    </div>
+    <div class="members" data-states="filled loading empty error" data-state="filled">
+      <table class="matrix" aria-label="成员生效权限">
+        <thead><tr><th>成员</th><th>权限来源</th><th>AI 问答</th><th>查阅原文</th><th>下载原件</th><th>编辑内容</th><th>管理与授权</th><th>操作</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="skeleton" data-when="loading" aria-busy="true" aria-label="正在加载成员"></div>
+      <div data-when="error" class="empty" role="alert"><h3>连接服务器超时，未能加载成员权限</h3><button id="retry" class="btn">重新加载</button></div>
+      <div data-when="empty" class="empty"><h3>未找到成员</h3><button class="btn" id="clear">清除筛选</button></div>
+    </div>
+  </section>
+  <section class="panel main-panel" id="history" hidden><h2>变更记录</h2><div id="log"></div></section>
+  <section class="panel main-panel" id="help" hidden><h2>权限说明</h2>
+    <details><summary>空间默认权限</summary><p>新库默认仅创建人可用。修改空间默认权限只影响跟随空间的成员。选择“单独设置”后，成员仅保留勾选的权限。</p></details>
+    <details><summary>问答与原文</summary><p>仅开通问答的成员能看到回答和来源序号。回答可能包含原文信息。开通查阅后，成员还可查看资料列表、正文和引用段落。</p></details>
+    <details><summary>下载与编辑</summary><p>下载原件和编辑内容都需要查阅权限，两项可分别开通。编辑包括上传、修改和移除资料。访客仅可问答和查阅。</p></details>
+    <details><summary>管理与授权</summary><p>空间所有者、管理员和有编辑资格的建库人可单独获授管理权。管理权不包含资料访问权。本人权限须由其他管理人修改，最后一位管理人离开前须先交接。</p></details>
+    <details><summary>禁止访问</summary><p>成员失去本库全部权限，历史回答隐藏。调整空间默认权限不会恢复其访问权。已下载的文件无法收回。</p></details>
+  </section>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <header class="sheet-head">
+    <div class="between">
+      <h2 id="sheet-title"></h2>
+      <div class="chooser" hidden>
+        <button id="member-trigger" aria-expanded="false" aria-haspopup="listbox" aria-controls="options"></button>
+        <div id="chooser" hidden>
+          <label class="search" data-icon="search"><input type="search" id="find" placeholder="搜索成员" role="combobox" aria-label="切换预览成员" aria-expanded="true" aria-autocomplete="list" aria-controls="options" autocomplete="off"></label>
+          <div role="listbox" aria-label="空间成员" id="options"></div>
+          <p class="empty" id="no-match" hidden>未找到成员</p>
+        </div>
+      </div>
+      <div class="buttons">
+        <button class="icon" id="prev" data-icon="prev" title="上一位成员" aria-label="上一位成员"></button>
+        <button class="icon" id="next" data-icon="next" title="下一位成员" aria-label="下一位成员"></button>
+        <i class="split"></i>
+        <button class="icon" id="close" data-icon="close" title="关闭" aria-label="关闭"></button>
+      </div>
+    </div>
+    <div class="header-info">
+      <span data-icon="building">客户服务部</span>
+      <span data-icon="book">售后服务手册</span>
+    </div>
+    <div class="between">
+      <dl class="fields" id="metadata"></dl>
+      <div id="effect" class="effect" aria-live="polite" hidden></div>
+      <div class="buttons">
+        <button id="adjust" class="btn" data-icon="edit">调整权限</button>
+        <button id="cancel" class="btn">取消</button>
+        <button id="save" class="btn primary">保存更改</button>
+      </div>
+    </div>
+  </header>
+  <div class="scroll">
+    <section class="panel inset" id="permissions"></section>
+    <section class="panel" id="preview">
+      <div class="tabs detail-tabs" role="group" aria-label="成员视角">
+        <button class="tab" data-view="chat">问答示例</button>
+        <button class="tab" data-view="docs">资料列表</button>
+        <button class="tab" data-view="changes">变更记录</button>
+      </div>
+      <div class="content" id="employee"></div>
+    </section>
+    <section class="panel edit-panel" id="source-panel">
+      <h3>权限来源</h3>
+      <div class="strategies" role="group" aria-label="权限来源">
+        <button data-mode="inherit" data-icon="group">跟随空间</button>
+        <button data-mode="fixed" data-icon="settings">单独设置</button>
+        <button data-mode="deny" data-icon="ban">禁止访问</button>
+      </div>
+    </section>
+    <section class="panel edit-panel" id="edit">
+      <div class="between"><h3 id="edit-title">权限设置</h3><small id="limit"></small></div>
+      <div class="setting-list" id="choices"></div>
+    </section>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const $ = selector => document.querySelector(selector)
+const $$ = selector => [...document.querySelectorAll(selector)]
+const icon = (name,cls='')=>`<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24"><use href="#ico-${name}"/></svg>`
+for(const item of $$('[data-icon]')) item.insertAdjacentHTML('afterbegin',icon(item.dataset.icon))
+const logo = `<span class="logo">${icon('ek')}</span>`
+// 模拟数据只在本页内存中保存。此处演示交互，实际授权须在服务端完成。
+const rights = [
+  ['ask','AI 问答'],
+  ['read','查阅原文'],
+  ['download','下载原件'],
+  ['edit','编辑内容'],
+  ['manage','管理与授权']
+]
+const modes = {inherit:'跟随空间',fixed:'单独设置',deny:'禁止访问'}
+// null 表示跟随空间，空数组表示明确禁止访问。
+const people = [
+  {name:'林晓',role:'访客',rule:null},
+  {name:'赵敏',role:'访客',rule:['ask','read']},
+  {name:'周航',role:'编辑',rule:['read','download']},
+  {name:'何雨晴',role:'编辑',rule:['ask','read','edit']},
+  {name:'魏宁',role:'编辑',rule:null},
+  {name:'徐杰',role:'管理员',rule:['manage']},
+  {name:'叶婷',role:'访客',rule:[]},
+  {name:'陈佳宁',role:'所有者',me:true,creator:true,rule:rights.map(([key])=>key)}
+]
+let defaults = ['ask']
+let view = 'chat'
+let toastTimer
+const records = []
+const source = rule => rule === null ? 'inherit' : rule.length ? 'fixed' : 'deny'
+const list = keys => rights.filter(([key])=>keys.includes(key)).map(([,name])=>name).join('、') || '无权限'
+function allowed(person,key){
+  if (key === 'manage') return person && (['所有者','管理员'].includes(person.role) || (person.creator && person.role==='编辑'))
+  if (person?.role === '访客') return key === 'ask' || key === 'read'
+  return true
+}
+function effective(person,rule=person.rule,base=defaults){
+  return (rule ?? base).filter(key=>allowed(person,key))
+}
+
+const sheet=$('#sheet')
+const avatar=i=>`<span class="avatar c${i%3}" aria-hidden="true">${people[i].name[0]}</span>`
+const roleTag=p=>`<span class="tag">${p.role}</span>`
+const ruleLabel=person=>modes[source(person.rule)]
+const fields=rows=>rows.map(([key,value])=>`<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')
+let filter='all', index=0, editing=false, editingFromList=false
+let mode,draft
+function toast(text){
+  clearTimeout(toastTimer)
+  const tip=$('#toast')
+  ;(sheet.open ? sheet : document.body).append(tip)
+  tip.textContent=text
+  tip.hidden=false
+  toastTimer=setTimeout(()=>tip.hidden=true,2000)
+}
+function page(name){
+  for(const section of $$('main>section')) section.hidden=section.id!==name
+  $('#defaults').hidden=name!=='access'
+  for(const b of $$('[data-page]')){
+    if(b.dataset.page===name) b.setAttribute('aria-current','page')
+    else b.removeAttribute('aria-current')
+  }
+  if(name==='history') $('#log').innerHTML=historyList(records)
+  window.scrollTo(0,0)
+}
+for(const b of $$('[data-page]')) b.onclick=()=>page(b.dataset.page)
+$('#collapse').onclick=()=>{
+  const compact=document.body.classList.toggle('compact')
+  const name=compact?'展开侧栏':'收起侧栏'
+  $('#collapse').title=name
+  $('#collapse').setAttribute('aria-label',name)
+  $('#collapse').innerHTML=icon(compact?'expand':'panel')
+}
+$('#reset').onclick=()=>{
+  $('#query').value=''
+  location.reload()
+}
+function renderTable(){
+  const count=type=>people.filter(p=>type==='all'||source(p.rule)===type).length
+  $('#default-description').textContent=list(defaults)
+  const filters={all:'全部成员',...modes}
+  $('#filters').innerHTML=Object.entries(filters).map(([key,label])=>
+    `<button class="tab" data-filter="${key}" aria-pressed="${key===filter}">${label} <span class="num">${count(key)}</span></button>`).join('')
+  const query=$('#query').value.trim()
+  const rows=[]
+  people.forEach((p,i)=>{
+    const type=source(p.rule)
+    if((filter!=='all' && filter!==type)||!p.name.includes(query))return
+    const keys=effective(p), name=p.name+(p.me?'（我）':'')
+    const cells=rights.map(([key,label])=>keys.includes(key)
+      ? `<td class="desktop" aria-label="${label}已开通"><span class="yes">${icon('check')}</span></td>`
+      : `<td class="desktop" aria-label="${label}未开通"><span class="dash"></span></td>`).join('')
+    rows.push(`<tr>
+      <td><button class="person" data-person="${i}" aria-label="查看${p.name}的权限">
+        ${avatar(i)}<span><b>${name}</b><small>${p.role}<span class="mobile">　${modes[type]}</span></small></span>
+      </button></td>
+      <td class="desktop"><span class="tag ${type}">${modes[type]}</span></td>
+      ${cells}
+      <td class="mobile">${list(keys)}</td>
+      <td><div class="actions">
+        <button class="text" data-peek="${i}" aria-label="预览${p.name}的视角">${icon('eye')}预览</button>
+        ${p.me?'<button class="btn" disabled title="本人权限由其他管理人调整">设置</button>':`<button class="btn" data-edit="${i}" aria-label="设置${p.name}的权限">设置</button>`}
+      </div></td>
+    </tr>`)
+  })
+  $('tbody').innerHTML=rows.join('')
+  $('.members').dataset.state=rows.length?'filled':'empty'
+}
+$('#filters').onclick=e=>{
+  const btn=e.target.closest('button')
+  if(!btn)return
+  filter=btn.dataset.filter
+  renderTable()
+  $(`[data-filter="${filter}"]`).focus({preventScroll:true})
+}
+$('#query').oninput=renderTable
+$('#clear').onclick=()=>{
+  $('#query').value=''
+  filter='all'
+  renderTable()
+  $('#query').focus()
+}
+function historyList(items){
+  if(!items.length) return `<div class="empty">${icon('history')}<h3>暂无变更记录</h3></div>`
+  return items.map(r=>`<div class="flex action-log">
+    <span class="avatar">陈</span><div class="copy"><b>陈佳宁</b> 调整了${r.name}
+    <p class="from">变更前　${r.before}</p><p>变更后　${r.after}</p></div><time>${r.time}</time></div>`).join('')
+}
+
+// One sheet keeps the active member and the preview tab when editing.
+function openSheet(i,edit=false){
+  index=i
+  view='chat'
+  editingFromList=edit
+  if(edit) startEdit()
+  else showPreview()
+  sheet.showModal()
+  sheet.focus({preventScroll:true})
+}
+$('tbody').onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  const {peek,person,edit}=button.dataset
+  openSheet(Number(peek??person??edit),edit!==undefined)
+}
+$('#open-preview').onclick=()=>openSheet(index<0?0:index)
+$('#set-default').onclick=()=>openSheet(-1,true)
+$('#close').onclick=()=>sheet.close()
+sheet.addEventListener('click',e=>{
+  if(e.target===sheet && e.clientX<sheet.getBoundingClientRect().left)sheet.close()
+})
+sheet.oncancel=e=>{
+  if(!$('#chooser').hidden){e.preventDefault();closePicker(true)}
+  else if(editing&&!editingFromList){e.preventDefault();cancelEdit()}
+}
+sheet.onclose=()=>{
+  closePicker()
+  if(!$('#toast').hidden && $('#toast').parentNode===sheet) $('#toast').hidden=true
+  if(document.activeElement===document.body) $('#open-preview').focus({preventScroll:true})
+}
+function header(){
+  closePicker()
+  $('#toast').hidden=true
+  const p=people[index]
+  $('#effect').hidden=true
+  $('#metadata').hidden=false
+  $('.chooser').hidden=!p
+  $('#sheet-title').hidden=!!p
+  $('#sheet-title').textContent=p?p.name+' · 成员权限':'修改空间默认权限'
+  $('#prev').hidden=$('#next').hidden=$('.sheet-head .buttons .split').hidden=editing
+  $('#prev').disabled=index===0
+  $('#next').disabled=index===people.length-1
+  $('#cancel').hidden=$('#save').hidden=!editing
+  $('#adjust').hidden=editing||p?.me
+  $('#edit').hidden=!editing
+  $('#source-panel').hidden=!editing||!p
+  $('#permissions').hidden=$('#preview').hidden=editing
+  $('.scroll').scrollTop=0
+  if(p){
+    const button=$('#member-trigger')
+    button.disabled=editing
+    button.innerHTML=avatar(index)+`<strong>${p.name}</strong>`+roleTag(p)+icon('down','chevron')
+    button.setAttribute('aria-label',editing?p.name:'切换成员，当前为'+p.name)
+    if(!editing)$('#metadata').innerHTML=fields([['权限来源',ruleLabel(p)],['已开通',effective(p).length+' / 5']])
+  } else {
+    $('#metadata').innerHTML=fields([['适用范围','跟随空间的成员及新成员']])
+  }
+}
+
+// Keyboard-friendly, searchable member switcher. Up/down stay within the visible results.
+const picker=$('#chooser'), trigger=$('#member-trigger'), find=$('#find')
+let matches=[], pointed=-1
+function point(i,scroll=true){
+  pointed=i
+  $$('#options [role=option]').forEach(el=>el.classList.toggle('pointed',Number(el.dataset.i)===i))
+  const option=$('#option-'+i)
+  if(!option){find.removeAttribute('aria-activedescendant');return}
+  find.setAttribute('aria-activedescendant',option.id)
+  if(scroll)option.scrollIntoView({block:'nearest'})
+}
+function filterOptions(){
+  matches=people.map((_,i)=>i).filter(i=>people[i].name.includes(find.value.trim()))
+  $('#options').innerHTML=matches.map(i=>`<div role="option" aria-selected="${i===index}" id="option-${i}" data-i="${i}">
+     ${avatar(i)}<b>${people[i].name}${people[i].me?'（我）':''}</b><small>${people[i].role}</small>
+     <span class="option-check">${i===index?icon('check'):''}</span></div>`).join('')
+  $('#no-match').hidden=matches.length>0
+  point(matches.includes(index)?index:matches[0]??-1)
+}
+function closePicker(focus=false){
+  picker.hidden=true
+  trigger.setAttribute('aria-expanded','false')
+  if(focus)trigger.focus({preventScroll:true})
+}
+function openPicker(){
+  picker.hidden=false
+  trigger.setAttribute('aria-expanded','true')
+  find.value=''
+  find.focus({preventScroll:true})
+  filterOptions()
+}
+trigger.onclick=()=>picker.hidden?openPicker():closePicker(true)
+trigger.onkeydown=e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openPicker()}
+}
+function switchMember(i){
+  if(!people[i])return
+  index=i
+  showPreview()
+  trigger.focus({preventScroll:true})
+}
+$('#prev').onclick=()=>switchMember(index-1)
+$('#next').onclick=()=>switchMember(index+1)
+find.oninput=filterOptions
+find.onkeydown=e=>{
+  if(e.isComposing)return
+  if(e.key==='Escape'){e.preventDefault();closePicker(true);return}
+  if(e.key==='Tab'){closePicker(true);return}
+  if(!matches.length)return
+  if(e.key==='Enter'){e.preventDefault();switchMember(pointed)}
+  else if(['ArrowDown','ArrowUp'].includes(e.key)){
+    e.preventDefault()
+    const pos=matches.indexOf(pointed)+(e.key==='ArrowDown'?1:-1)
+    point(matches[(pos+matches.length)%matches.length])
+  }
+}
+$('#options').onpointermove=e=>{
+  const option=e.target.closest('[data-i]')
+  if(option && pointed!==Number(option.dataset.i))point(Number(option.dataset.i),false)
+}
+$('#options').onclick=e=>{
+  const option=e.target.closest('[data-i]')
+  if(option)switchMember(Number(option.dataset.i))
+}
+sheet.addEventListener('pointerdown',e=>{if(!e.target.closest('.chooser'))closePicker()})
+
+const glyphs={ask:'chat',read:'book',download:'download',edit:'edit',manage:'shield'}
+const shortLabels={ask:'AI 问答',read:'查阅',download:'下载',edit:'编辑',manage:'管理'}
+function showPreview(){
+  editing=false
+  header()
+  const p=people[index],keys=effective(p)
+  const items=rights.map(([key,label])=>{
+    const on=keys.includes(key)
+    return `<div class="grant">
+      <div class="perm">${icon(glyphs[key])}<span class="desktop">${label}</span><span class="mobile">${shortLabels[key]}</span></div>
+      <strong class="${on?'on':''}">${icon(on?'ok':'minus')}${on?'已开通':'未开通'}</strong></div>`
+  }).join('')
+  $('#permissions').innerHTML=`<div class="grants">${items}</div>`
+  previewTab()
+}
+$('.detail-tabs').onclick=e=>{
+  const btn=e.target.closest('button')
+  if(!btn)return
+  view=btn.dataset.view
+  previewTab()
+}
+function previewTab(){
+  const p=people[index],keys=effective(p)
+  const has=key=>keys.includes(key)
+  for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view)
+  const output=$('#employee')
+  if(view==='changes'){
+    output.innerHTML=historyList(records.filter(r=>r.affected.includes(index)))
+    return
+  }
+  const original=()=>`<article>
+    <div class="between">
+      <div class="flex"><span class="file-icon">${icon('file')}</span><h3>返修受理规范.docx</h3></div>
+      ${has('download')?`<a class="btn" href="../solutions/返修受理规范（演示资料）.docx" download>${icon('download')}下载原件</a>`:''}
+    </div><p><b>第 3 条　合填与分单</b><br>同一订单的设备可以合填一张返修单。不同订单须分单提交。每台设备均须填写序列号、故障现象，并附铭牌照片。</p>
+  </article>`
+  if(view==='docs'){
+    output.innerHTML=has('read')?`<div class="between" style="margin-bottom:14px"><h3>售后服务手册</h3><span class="tag">${has('edit')?'可编辑':'只读'}</span></div>${original()}`:
+      `<div class="empty">${icon('lock')}<h3>无原文查阅权限</h3></div>`
+    return
+  }
+  const citation=has('read')?`<button class="cite" id="cite" aria-expanded="false">${icon('file')}[1] 返修受理规范 · 第 3 条${icon('down')}</button>`:'<span class="cite">[1]</span>'
+  const answer=has('ask')?`<div class="reply">${logo}<div><b>EK 知识助手</b>
+    <p>同一订单的设备可以合填，不同订单要分开填。<br>每台设备都要填序列号和故障现象，并附上铭牌照片。${citation}</p></div></div>`:
+    `<div class="locked">${icon('lock')}无问答权限，回答已隐藏</div>`
+  output.innerHTML=`<div class="example">
+    <div class="question"><p>两台设备型号一样，能填在一张返修单上吗？</p>${avatar(index)}</div>
+    ${answer}
+  </div>`
+  if($('#cite'))$('#cite').onclick=()=>{
+    const expanded=$('#cite').getAttribute('aria-expanded')==='true'
+    if(expanded)$('#employee article').remove()
+    else{
+      $('.reply div').insertAdjacentHTML('beforeend',original())
+      $('#employee article').scrollIntoView({block:'nearest'})
+    }
+    $('#cite').setAttribute('aria-expanded',!expanded)
+  }
+}
+
+let previewScroll=0
+function startEdit(){
+  const person=people[index]
+  if(person?.me)return
+  previewScroll=$('.scroll').scrollTop
+  editing=true
+  mode=person?source(person.rule):'fixed'
+  draft=new Set(person?effective(person):defaults)
+  header()
+  paintChoices()
+}
+$('#adjust').onclick=()=>{
+  editingFromList=false
+  startEdit()
+  $(`[data-mode="${mode}"]`).focus({preventScroll:true})
+}
+function cancelEdit(){
+  if(editingFromList){sheet.close();return}
+  editing=false
+  header()
+  $('.scroll').scrollTop=previewScroll
+  $('#adjust').focus({preventScroll:true})
+}
+$('#cancel').onclick=cancelEdit
+$('.strategies').onclick=e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  mode=button.dataset.mode
+  paintChoices()
+}
+function proposed(){
+  if(mode==='inherit')return null
+  if(mode==='deny')return []
+  return rights.map(([key])=>key).filter(key=>draft.has(key)&&allowed(people[index],key))
+}
+function paintChoices(){
+  const p=people[index]
+  for(const btn of $$('[data-mode]'))btn.setAttribute('aria-pressed',btn.dataset.mode===mode)
+  $('#edit-title').textContent=p?'权限设置':'空间默认权限'
+  const limit=$('#limit')
+  limit.textContent=p?.role==='访客'?'访客仅可问答和查阅':p?'当前角色不可管理':'管理权须单独授予'
+  limit.hidden=mode!=='fixed'||allowed(p,'manage')
+  const keys=p?effective(p,proposed()):proposed()
+  $('#choices').innerHTML=rights.map(([key,name])=>{
+    const disabled=mode!=='fixed'||!allowed(p,key)
+    return `<label class="setting">${icon(glyphs[key])}<b>${name}</b>
+      <input class="switch" role="switch" aria-label="${name}" type="checkbox" value="${key}" ${keys.includes(key)?'checked':''} ${disabled?'disabled':''}></label>`
+  }).join('')
+  updateEffect()
+}
+function affected(next){
+  return people.map((_,i)=>i).filter(i=>i===index||
+    (index<0 && people[i].rule===null && list(effective(people[i]))!==list(effective(people[i],null,next))))
+}
+function updateEffect(){
+  const p=people[index],next=proposed()
+  const old=p?p.rule:defaults
+  const empty=p && mode==='fixed' && !next.length
+  const changed=JSON.stringify(old)!==JSON.stringify(next)
+  const before=p?effective(p):defaults, after=p?effective(p,next):next
+  if(p)$('#metadata').innerHTML=fields([['权限来源',modes[mode]],['已选',after.length+' / 5']])
+  let impact=''
+  const members=changed?affected(next):[]
+  if(!p&&changed){
+    const names=members.map(i=>people[i].name)
+    impact=names.length?'影响 '+names.length+' 人（'+names.join('、')+'）':'现有成员权限不变'
+  }
+  const warnings=[]
+  if(empty)warnings.push('至少选一项，或改为“禁止访问”')
+  else if(members.length){
+    const lost=key=>before.includes(key)&&!after.includes(key)
+    if(lost('ask'))warnings.push('本库历史回答将隐藏')
+    else if(lost('read')&&after.includes('ask'))warnings.push('历史引用将隐藏原文')
+    if(lost('manage'))warnings.push('将收回管理权')
+    if(mode==='deny'&&!warnings.length)warnings.push('将禁止访问本库')
+  }
+  const effect=$('#effect')
+  effect.textContent=[impact,...warnings].filter(Boolean).join('，')
+  effect.classList.toggle('warn',warnings.length>0)
+  effect.hidden=!effect.textContent
+  $('#metadata').hidden=!effect.hidden
+  $('#save').disabled=!!empty||!changed
+}
+$('#choices').onchange=e=>{
+  const {value,checked}=e.target
+  if(checked)draft.add(value)
+  else draft.delete(value)
+  if(checked && ['download','edit'].includes(value))draft.add('read')
+  if(!checked && value==='read'){draft.delete('download');draft.delete('edit')}
+  for(const box of $$('.switch'))box.checked=draft.has(box.value)
+  updateEffect()
+}
+$('#save').onclick=()=>{
+  const p=people[index],next=proposed()
+  const name=p?p.name+'的权限':'空间默认权限'
+  const describe=rule=>p?modes[source(rule)]+' · '+list(effective(p,rule)):list(rule)
+  const before=describe(p?p.rule:defaults)
+  records.unshift({name,before,after:describe(next),affected:affected(next),time:new Date().toLocaleString('zh-CN',{hour12:false})})
+  if(p)p.rule=next
+  else defaults=next
+  renderTable()
+  $('#log').innerHTML=historyList(records)
+  if(editingFromList)sheet.close()
+  else{showPreview();$('#adjust').focus({preventScroll:true})}
+  toast('已保存')
+}
+
+function loadMembers(state){
+  const unavailable=state==='error'||state==='loading'
+  for(const control of $$('#open-preview,#set-default,#query'))control.disabled=unavailable
+  if(unavailable){
+    $('.members').dataset.state=state
+    return
+  }
+  renderTable()
+  if(location.hash==='#preview')openSheet(0)
+}
+$('#retry').onclick=()=>loadMembers()
+loadMembers(new URLSearchParams(location.search).get('state'))
+</script>
+</body>
+</html>

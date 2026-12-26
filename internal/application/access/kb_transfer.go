@@ -24,6 +24,19 @@ type kbTransferGrant struct {
 	create                            bool
 }
 
+// ProtectedTransferTargets is shared by the destination picker and admission.
+func ProtectedTransferTargets(ctx context.Context, source string, targets []string) (map[string]bool, error) {
+	lookup, _ := ctx.Value(types.DocumentPoliciesContextKey).(DocumentPolicies)
+	if lookup == nil {
+		return nil, ErrPolicyUnavailable
+	}
+	allowed, err := lookup.TransferTargets(ctx, source, targets)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrPolicyUnavailable, err)
+	}
+	return allowed, nil
+}
+
 // WithKBTransfer admits a pair of resources after the entry point has resolved
 // the source and destination grants and applied its creator/role policy. A new
 // clone destination must be a server-reserved ID; it is not an existing KB.
@@ -44,13 +57,38 @@ func WithKBTransfer(
 	if err := transferAPIScope(ctx, source.ID, target.ID, operation, create); err != nil {
 		return ctx, err
 	}
+	rights, err := LookupRights(ctx, []string{source.ID, target.ID})
+	if err != nil {
+		return ctx, err
+	}
+	src, sourceManaged := rights[source.ID]
+	dst, targetManaged := rights[target.ID]
 	required := types.OrgRoleViewer
+	sourceRights := Download
 	if operation == KBTransferMove {
 		required = types.OrgRoleEditor
+		sourceRights |= Edit
+	}
+	// Transfers copy the original bytes. A legacy destination has no
+	// per-member restrictions and must not receive a protected original.
+	if sourceManaged && (src&sourceRights != sourceRights || (!create && !targetManaged)) {
+		return ctx, ErrForbidden
+	}
+	if !create && targetManaged && dst&Edit == 0 {
+		return ctx, ErrForbidden
 	}
 	if !HasKBGrant(ctx, source.ID, source.TenantID, required) ||
 		(!create && !HasKBGrant(ctx, target.ID, target.TenantID, types.OrgRoleEditor)) {
 		return ctx, ErrForbidden
+	}
+	if sourceManaged && !create {
+		allowed, err := ProtectedTransferTargets(ctx, source.ID, []string{target.ID})
+		if err != nil {
+			return ctx, err
+		}
+		if !allowed[target.ID] {
+			return ctx, ErrForbidden
+		}
 	}
 	return withTransferGrant(ctx, source, target, operation, taskID, create, false), nil
 }
@@ -224,4 +262,12 @@ func ValidateKBTransferCompatibility(
 		return fmt.Errorf("source and target knowledge bases use different storage instances")
 	}
 	return nil
+}
+
+// IsReservedClone checks the task's exact destination without impersonating
+// the user who submitted it. The repository still verifies active membership.
+func IsReservedClone(ctx context.Context, kb *types.KnowledgeBase) bool {
+	g, ok := ctx.Value(types.KBTransferContextKey).(kbTransferGrant)
+	return ok && g.operation == KBTransferClone && g.create && g.caller == types.CallerFromContext(ctx) &&
+		g.target == kb.ID && g.tenant == kb.TenantID && g.creatorID == kb.CreatorID && g.creatorID != "" && !types.IsSyntheticUserID(g.creatorID)
 }

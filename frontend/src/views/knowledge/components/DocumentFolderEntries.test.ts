@@ -126,7 +126,7 @@ function hostRenderer() {
 
 function mountView(file: URL, props: Record<string, unknown>) {
   const renderer = hostRenderer()
-  const app = renderer.createApp(loadView(file), {
+  const app = renderer.createApp(loadView(file), file.pathname.endsWith('/DocumentActionMenu.vue') ? props : {
     canEdit: false,
     canDownload: false,
     canMutateKnowledge: false,
@@ -143,6 +143,7 @@ function mountView(file: URL, props: Record<string, unknown>) {
     't-icon',
     't-checkbox',
     't-popup',
+    't-popconfirm',
     't-tag',
     't-button',
     't-radio',
@@ -302,4 +303,21 @@ test('an absent folder list renders no folder rows and does not crash', () => {
   } finally {
     cards.unmount()
   }
+})
+
+test('download-only users get a menu in each view without document mutations', () => {
+  for (const mount of [mountList, mountCards]) {
+    const view = mount({ canDownload: true })
+    assert.ok(allElements(view.root).some(node => ['row-more-btn', 'more-wrap'].some(cls => classesOf(node).includes(cls))))
+    view.unmount()
+  }
+  const menu = mountView(new URL('./DocumentActionMenu.vue', import.meta.url), {
+    item: { id: 'doc', type: 'manual', parse_status: 'processing' },
+    canDownload: true,
+    canMutateKnowledge: false,
+    traceVisible: false,
+  })
+  const items = allElements(menu.root).filter(node => classesOf(node).includes('doc-action-menu-item'))
+  assert.deepEqual(items.map(textOf), [enUS.common.download, enUS.menu.batchManage])
+  menu.unmount()
 })

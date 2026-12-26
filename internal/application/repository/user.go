@@ -143,7 +143,7 @@ func (r *userRepository) UpdateUser(ctx context.Context, user *types.User) error
 
 // DeleteUser deletes a user
 func (r *userRepository) DeleteUser(ctx context.Context, id string) error {
-	return r.db.WithContext(ctx).Where("id = ?", id).Delete(&types.User{}).Error
+	return guardPolicyManagers(r.db.WithContext(ctx), 0, id, func(db *gorm.DB) error { return db.Where("id = ?", id).Delete(&types.User{}).Error })
 }
 
 // ListUsers lists users with pagination
@@ -266,8 +266,9 @@ func (r *userRepository) SetUserActive(ctx context.Context, userID, actorID stri
 			return err
 		}
 		if !active {
-			return tx.Model(&types.AuthToken{}).Where("user_id = ?", userID).
-				Update("is_revoked", true).Error
+			return guardPolicyManagers(tx, 0, userID, func(db *gorm.DB) error {
+				return db.Model(&types.AuthToken{}).Where("user_id = ?", userID).Update("is_revoked", true).Error
+			})
 		}
 		return nil
 	})

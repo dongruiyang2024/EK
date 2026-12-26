@@ -10,6 +10,8 @@
 
 ### 内部需求与讨论
 
+- [独立部署标准版开发计划与排期](design/ek-independent-deployment-plan.md)
+- [知识库访问权限交互原型（本地 HTML）](design/ek-kb-permissions.html)
 - [独立部署标准版开发需求与验收标准](design/ek-independent-deployment-requirements.md)
 - [企业知识库的几点思考](design/enterprise-knowledge-base-thoughts.md)
 - [企业知识服务的收费方向](design/enterprise-knowledge-service-opportunities.md)

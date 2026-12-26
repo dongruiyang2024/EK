@@ -19,9 +19,14 @@ var (
 	ErrInvalidAgentSource = errors.New("kb_access: invalid agent source")
 )
 
+// Overview is a route selector, never a storable right. Managers may open
+// the permission editor without acquiring Read.
+const Overview KBRight = 1 << 7
+
 // KBRequest keeps the authenticated caller separate from the resource tenant.
 // AgentSourceTenantID is parsed only when the explicit-agent fallback is used.
 type KBRequest struct {
+	Right               KBRight // Optional operation when the legacy route used a different level.
 	Caller              types.Caller
 	AgentID             string
 	AgentSourceTenantID string
@@ -29,6 +34,7 @@ type KBRequest struct {
 
 // KBAccess binds a resolved resource permission to its original caller.
 type KBAccess struct {
+	Rights            *KBRight // nil for legacy KBs
 	KnowledgeBase     *types.KnowledgeBase
 	Caller            types.Caller
 	EffectiveTenantID uint64
@@ -52,6 +58,9 @@ func (a *KBAccess) Context(ctx context.Context) context.Context {
 // WithGrant carries this authorization without changing execution scope.
 func (a *KBAccess) WithGrant(ctx context.Context) context.Context {
 	if a == nil || a.KnowledgeBase == nil {
+		return ctx
+	}
+	if a.Rights != nil && *a.Rights&Read == 0 {
 		return ctx
 	}
 	caller := a.Caller.Normalize()
@@ -108,9 +117,45 @@ func ResolveKB(ctx context.Context, request KBRequest, kb *types.KnowledgeBase, 
 	if caller, ok := ctx.Value(types.CallerContextKey).(types.Caller); ok && caller != request.Caller {
 		return nil, ErrForbidden
 	}
+	rights, err := LookupRights(ctx, []string{kb.ID})
+	if err != nil {
+		return nil, err
+	}
+	var managed *KBRight
+	if value, ok := rights[kb.ID]; ok {
+		if request.Caller.TenantID != kb.TenantID || request.Caller != types.CallerFromContext(ctx).Normalize() {
+			return nil, ErrForbidden
+		}
+		right := request.Right
+		if right == 0 {
+			switch required {
+			case types.OrgRoleViewer:
+				right = Read
+			case types.OrgRoleEditor:
+				right = Edit
+			case types.OrgRoleAdmin:
+				right = Manage
+			default:
+				return nil, ErrForbidden
+			}
+		}
+		// Only the KB overview may be opened with either permission.
+		if right == Overview {
+			right = value & (Read | Manage)
+		}
+		if right == 0 || value&right != right {
+			return nil, ErrForbidden
+		}
+		managed = &value
+		// A download must never create an editor grant. Overview and settings
+		// may be available without any document access.
+		if right != Edit {
+			required = types.OrgRoleViewer
+		}
+	}
 	grant := func(permission types.OrgMemberRole) (*KBAccess, error) {
 		return &KBAccess{
-			KnowledgeBase: kb, Caller: request.Caller,
+			KnowledgeBase: kb, Caller: request.Caller, Rights: managed,
 			EffectiveTenantID: kb.TenantID, Permission: permission, operationPermission: required,
 		}, nil
 	}

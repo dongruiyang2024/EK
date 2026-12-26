@@ -149,28 +149,32 @@ func (r *tenantMemberRepository) ListPagedByTenant(
 
 // UpdateRole changes the role of an existing active membership.
 func (r *tenantMemberRepository) UpdateRole(ctx context.Context, userID string, tenantID uint64, role types.TenantRole) error {
-	res := r.db.WithContext(ctx).
-		Model(&types.TenantMember{}).
-		Where("user_id = ? AND tenant_id = ?", userID, tenantID).
-		Updates(map[string]any{
-			"role":       role,
-			"updated_at": time.Now(),
-		})
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
-	}
-	return nil
+	return guardPolicyManagers(r.db.WithContext(ctx), tenantID, userID, func(db *gorm.DB) error {
+		res := db.
+			Model(&types.TenantMember{}).
+			Where("user_id = ? AND tenant_id = ?", userID, tenantID).
+			Updates(map[string]any{
+				"role":       role,
+				"updated_at": time.Now(),
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
 }
 
 // SoftDelete marks the membership row as deleted. GORM's soft-delete
 // support populates DeletedAt automatically.
 func (r *tenantMemberRepository) SoftDelete(ctx context.Context, userID string, tenantID uint64) error {
-	return r.db.WithContext(ctx).
-		Where("user_id = ? AND tenant_id = ?", userID, tenantID).
-		Delete(&types.TenantMember{}).Error
+	return guardPolicyManagers(r.db.WithContext(ctx), tenantID, userID, func(db *gorm.DB) error {
+		return db.
+			Where("user_id = ? AND tenant_id = ?", userID, tenantID).
+			Delete(&types.TenantMember{}).Error
+	})
 }
 
 // CountActiveOwners reports the number of active owner rows in the tenant.
@@ -206,7 +210,7 @@ func (r *tenantMemberRepository) DemoteOwnerAtomically(
 	tenantID uint64,
 	newRole types.TenantRole,
 ) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return updateOwnerMembership(r.db.WithContext(ctx), tenantID, userID, func(tx *gorm.DB) error {
 		// Lock every other active Owner row in the tenant. Locking ONLY
 		// owners (not the row being demoted) is enough: a concurrent
 		// demote of the locked row will block on this same SELECT.
@@ -246,7 +250,7 @@ func (r *tenantMemberRepository) RemoveOwnerAtomically(
 	userID string,
 	tenantID uint64,
 ) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return updateOwnerMembership(r.db.WithContext(ctx), tenantID, userID, func(tx *gorm.DB) error {
 		var locked []types.TenantMember
 		err := tx.
 			Clauses(forUpdateClause()).

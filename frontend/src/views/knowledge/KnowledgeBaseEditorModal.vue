@@ -1,9 +1,11 @@
 <template>
-  <SettingsModalShell :visible="visible"
+  <SettingsModalShell :visible="visible" :overlay-class="canPreviewPolicy ? 'kb-policy-preview' : ''"
     :title="editorMode === 'create' ? $t('knowledgeEditor.titleCreate') : $t('knowledgeEditor.titleEdit')"
     v-model="currentSection" :nav-groups="navGroups" :loading="loading" :z-index="1000"
     nav-guide="kb-editor-sidebar" nav-item-guide-prefix="kb-editor-nav" @close="modalShell.requestClose">
     <div class="content-wrapper">
+      <KBPolicySettings v-if="canPreviewPolicy && activeKbId && currentSection === 'permissions'"
+        :key="activeKbId" :kb-id="activeKbId" :kb-name="formData?.name || ''" />
       <!-- 基本信息 -->
       <div v-show="currentSection === 'basic'" class="section">
         <div v-if="formData" class="section-content">
@@ -567,14 +569,14 @@
     </div>
 
     <template #footer-note>
-      <p v-if="isPostCreateSession" class="settings-footer-note">
+      <p v-if="isPostCreateSession && currentSection !== 'permissions'" class="settings-footer-note">
         <t-icon name="check-circle-filled" class="settings-footer-note__icon" />
         <span>
           <strong>{{ $t('knowledgeEditor.postCreateHint.title') }}</strong>
           {{ $t('knowledgeEditor.postCreateHint.footer') }}
         </span>
       </p>
-      <p v-if="isInstantSection" class="settings-footer-note">
+      <p v-if="isInstantSection && currentSection !== 'permissions'" class="settings-footer-note">
         <t-icon name="info-circle-filled" class="settings-footer-note__icon" />
         <span>{{ $t('knowledgeEditor.footer.instantEffect') }}</span>
       </p>
@@ -658,6 +660,8 @@ import ModelSelector from '@/components/ModelSelector.vue'
 import GraphSettings from './settings/GraphSettings.vue'
 import KBShareSettings from './settings/KBShareSettings.vue'
 import DataSourceSettings from './settings/DataSourceSettings.vue'
+import { documentActions } from './settings/permissionDraft'
+import KBPolicySettings from './settings/KBPolicySettings.vue'
 import KnowledgeBaseActivitySettings from './settings/KnowledgeBaseActivitySettings.vue'
 import ImagePipelineSettings from './ImagePipelineSettings.vue'
 import { useI18n } from 'vue-i18n'
@@ -760,6 +764,8 @@ const dsCount = ref(0)
 // only tenant Admin+ can mutate their share settings.
 const kbCreatorId = ref<string>('')
 const kbTenantId = ref<number>(0)
+const canPreviewPolicy = ref(false)
+const permissionsOnly = ref(false)
 
 // Backend gate for /knowledge-bases/:id/shares (POST/PUT/DELETE) is
 // g.OwnedKBOrAdmin(): only the KB creator or tenant Admin+ may mutate
@@ -806,7 +812,7 @@ const DEFAULT_CHUNKING_PRESET = {
 
 // 这些分区的操作在点击时即时生效（共享 / 数据源 / 活动记录），不经过底部「保存」，
 // 因此底部只显示「关闭」并提示，避免用户以为需要再点保存或以为「取消」能撤销。
-const INSTANT_SECTIONS = new Set(['datasource', 'share', 'activity'])
+const INSTANT_SECTIONS = new Set(['datasource', 'share', 'permissions', 'activity'])
 const isInstantSection = computed(() => INSTANT_SECTIONS.has(currentSection.value))
 
 const navItems = computed(() => {
@@ -834,9 +840,13 @@ const navItems = computed(() => {
       items.push({ key: 'datasource', icon: 'cloud-download', label: t('knowledgeEditor.sidebar.datasource'), badge: dsCount.value || undefined })
     }
   }
-  if (editorMode.value === 'edit' && activeKbId.value && !authStore.isLiteMode) {
+  if (editorMode.value === 'edit' && activeKbId.value && !authStore.isLiteMode && !canPreviewPolicy.value) {
     items.push({ key: 'share', icon: 'share', label: t('knowledgeEditor.sidebar.share') })
   }
+  if (canPreviewPolicy.value && activeKbId.value) {
+    items.push({ key: 'permissions', icon: 'secured', label: t('kbPolicy.title') })
+  }
+  if (permissionsOnly.value) return items.filter(item => item.key === 'permissions')
   if (canViewActivity.value) {
     items.push({ key: 'activity', icon: 'history', label: t('knowledgeEditor.sidebar.activity') })
   }
@@ -872,7 +882,7 @@ const navGroups = computed(() => {
     {
       key: 'management',
       label: t('knowledgeEditor.navGroups.management'),
-      items: pickItems(['activity']),
+      items: pickItems(['permissions', 'activity']),
     },
   ].filter((group) => group.items.length > 0)
 })
@@ -1072,10 +1082,7 @@ const loadKBData = async (
   
   loading.value = true
   try {
-    const [kbInfo, filesResult] = await Promise.all([
-      getKnowledgeBaseById(kbId),
-      listKnowledgeFiles(kbId, { page: 1, page_size: 1 })
-    ])
+    const kbInfo = await getKnowledgeBaseById(kbId)
 
     if (!isCurrentKBLoad(generation, kbId)) return
     
@@ -1084,6 +1091,16 @@ const loadKBData = async (
     }
 
     const kb = kbInfo.data
+    canPreviewPolicy.value = kb.can_preview_kb_policy === true
+    if (canPreviewPolicy.value && currentSection.value === 'share') currentSection.value = 'permissions'
+    permissionsOnly.value = canPreviewPolicy.value && documentActions(kb.document_rights)?.read === false
+    if (permissionsOnly.value) {
+      formData.value = { ...initFormData(kb.type), name: kb.name }
+      currentSection.value = 'permissions'
+      return
+    }
+    const filesResult = await listKnowledgeFiles(kbId, { page: 1, page_size: 1 })
+    if (!isCurrentKBLoad(generation, kbId)) return
     hasFiles.value = (filesResult as any)?.total > 0
     generatedProfile.value = (kb as any).generated_profile || null
     kbCreatorId.value = (kb as any).creator_id || ''
@@ -1899,6 +1916,8 @@ const resetState = () => {
   saving.value = false
   loading.value = false
   chunkingDirty.value = false
+  canPreviewPolicy.value = false
+  permissionsOnly.value = false
   kbCreatorId.value = ''
   kbTenantId.value = 0
 }

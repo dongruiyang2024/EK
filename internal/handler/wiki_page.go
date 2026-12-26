@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/errors"
@@ -1173,6 +1174,18 @@ func (h *WikiPageHandler) SearchPagesAcross(c *gin.Context) {
 	if err := types.AuthorizeTenantAPIKeyKnowledgeTargets(ctx, kbIDs, nil); err != nil {
 		_ = c.Error(err)
 		return
+	}
+
+	rights, err := access.LookupRights(ctx, kbIDs)
+	if err != nil {
+		_ = c.Error(kbAccessHTTPError(err))
+		return
+	}
+	for _, value := range rights {
+		if value&access.Read == 0 {
+			_ = c.Error(kbAccessHTTPError(access.ErrForbidden))
+			return
+		}
 	}
 
 	logger.Infof(ctx, "Wiki search request, knowledge base IDs: %v, query: %s",

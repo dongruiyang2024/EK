@@ -67,6 +67,8 @@ func resolveHandlerKBAccessFor(c *gin.Context, kbID string, kbService middleware
 
 func kbAccessHTTPError(err error) error {
 	switch {
+	case stderrors.Is(err, access.ErrPolicyUnavailable):
+		return apperrors.NewServiceUnavailableError("无法核实知识库权限")
 	case stderrors.Is(err, access.ErrUnauthorized):
 		return apperrors.NewUnauthorizedError("Unauthorized")
 	case stderrors.Is(err, access.ErrNotFound):

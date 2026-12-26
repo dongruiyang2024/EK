@@ -1627,6 +1627,8 @@ func (h *SystemHandler) SetUserStatus(c *gin.Context) {
 		switch {
 		case errors.Is(err, service.ErrUserNotFound):
 			c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		case errors.Is(err, repository.ErrLastKBManager):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		case errors.Is(err, service.ErrCannotDisableSelf),
 			errors.Is(err, service.ErrCannotDisableLastAdmin):
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

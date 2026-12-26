@@ -184,3 +184,30 @@ func TestSharedAgentBatchUsesGrantInsteadOfSourceTenantOwnership(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, rows)
 }
+
+type searchDocumentPolicy map[string]access.KBRight
+
+func (p searchDocumentPolicy) DocumentRights(context.Context, []string) (map[string]access.KBRight, error) {
+	return p, nil
+}
+
+func (p searchDocumentPolicy) TransferTargets(context.Context, string, []string) (map[string]bool, error) {
+	panic("search may not transfer documents")
+}
+
+func TestKBPolicySearchFiltersBeforePagination(t *testing.T) {
+	repo := &callerScopeSearchRepo{}
+	svc := &knowledgeService{repo: repo}
+	ctx := access.WithDocumentPolicies(newSharedAccessContext(), searchDocumentPolicy{"private": access.Ask, "docs": access.Read})
+	scopes := []types.KnowledgeSearchScope{{TenantID: 1, KBID: "private"}, {TenantID: 1, KBID: "docs"}, {TenantID: 1, KBID: "old"}}
+	_, _, _, err := svc.SearchKnowledgeForScopes(ctx, scopes, "返修", 5, 10, nil)
+	require.NoError(t, err)
+	require.Equal(t, scopes[1:], repo.scopes)
+	repo.scopes = nil
+	rows, more, total, err := svc.SearchKnowledgeForScopes(ctx, scopes[:1], "返修", 0, 10, nil)
+	require.NoError(t, err)
+	require.Empty(t, rows)
+	require.False(t, more)
+	require.Zero(t, total)
+	require.Nil(t, repo.scopes, "an empty scope must not run a workspace search")
+}

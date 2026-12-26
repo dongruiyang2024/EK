@@ -2,6 +2,7 @@
 import { useAssistantDataChange } from '@/utils/assistantDataChange';
 import { ref, onMounted, onUnmounted, watch, reactive, computed, nextTick } from "vue";
 import { MessagePlugin } from "tdesign-vue-next";
+import { documentActions } from './settings/permissionDraft';
 import DocContent from "@/components/doc-content.vue";
 import useKnowledgeBase from '@/hooks/useKnowledgeBase';
 import { useRoute, useRouter } from 'vue-router';
@@ -327,7 +328,10 @@ const effectiveKBPermission = computed(() => orgStore.getKBPermission(kbId.value
 //
 // hasRole('contributor') is intentionally NOT here — being a Contributor
 // in a tenant does not by itself grant edit on someone else's KB.
+const actions = computed(() => documentActions(kbInfo.value?.document_rights));
 const canEdit = computed(() => {
+  if (!kbInfo.value) return false;
+  if (actions.value) return actions.value.edit;
   const permission = effectiveKBPermission.value;
   if (permission) return permissionCanEditKB(permission);
   if (isViaShare.value) return orgStore.canEditKB(kbId.value, false);
@@ -340,6 +344,8 @@ const canEdit = computed(() => {
 // shared KBs only an 'admin' share grant qualifies — editor/viewer (and
 // even being the creator viewed via share) never grant delete/settings.
 const canManage = computed(() => {
+  if (!kbInfo.value) return false;
+  if (actions.value) return actions.value.manage;
   const permission = effectiveKBPermission.value;
   if (permission) return permissionCanManageKB(permission);
   if (isViaShare.value) return orgStore.canManageKB(kbId.value, false);
@@ -359,6 +365,7 @@ const canManage = computed(() => {
 // the local tenant role is irrelevant — canEdit already encodes the share
 // grant, so trust it.
 const canMutateKnowledge = computed(() => {
+  if (actions.value) return actions.value.edit;
   if (!canEdit.value) return false;
   if (isViaShare.value) return true;
   if (isOwner.value) return true;
@@ -371,6 +378,8 @@ const canMutateKnowledge = computed(() => {
 // Viewer can never download; for cross-tenant KBs the effective share
 // permission must additionally be Editor or Admin.
 const canDownloadKnowledge = computed(() => {
+  if (!kbInfo.value) return false;
+  if (actions.value) return actions.value.download;
   if (!authStore.hasRole('contributor')) return false;
   const permission = effectiveKBPermission.value;
   return !permission || permission === 'owner' || permission === 'admin' || permission === 'editor';
@@ -912,7 +921,7 @@ const getPageSize = () => {
 getPageSize()
 
 const loadKnowledgeFiles = (kbIdValue: string): Promise<void> => {
-  if (!kbIdValue) return Promise.resolve();
+  if (!kbIdValue || actions.value?.read === false) return Promise.resolve();
   if (!isFAQ.value) {
     docListLoading.value = true;
   }
@@ -1123,6 +1132,13 @@ const loadKnowledgeBaseInfo = async (targetKbId: string, force = false) => {
     if (!isCurrentKb(targetKbId)) return;
 
     kbInfo.value = data;
+    if (!data || actions.value?.read === false) {
+      isCardDetails.value = false;
+      cardList.value = [];
+      total.value = 0;
+      docListLoading.value = false;
+      return;
+    }
     selectedTagIds.value = [];
     selectedTagNames.value = {};
     uiStore.clearSelectedTagIds();
@@ -1141,6 +1157,8 @@ const loadKnowledgeBaseInfo = async (targetKbId: string, force = false) => {
     if (!isCurrentKb(targetKbId)) return;
 
     console.error('Failed to load knowledge base info:', error);
+    isCardDetails.value = false;
+    docListLoading.value = false;
     kbInfo.value = null;
     cardList.value = [];
     total.value = 0;
@@ -1201,6 +1219,8 @@ watch(() => kbId.value, (newKbId, oldKbId) => {
   if (newKbId === oldKbId && kbInfo.value) return;
 
   if (newKbId !== oldKbId) {
+    kbInfo.value = null;
+    isCardDetails.value = false;
     clearTraceAvailabilityCache();
     cardList.value = [];
     total.value = 0;
@@ -1212,7 +1232,7 @@ watch(() => kbId.value, (newKbId, oldKbId) => {
     folderTree.value = null;
     selectedFolderPath.value = ROOT_FOLDER_PATH;
   }
-  loadKnowledgeBaseInfo(newKbId);
+  loadKnowledgeBaseInfo(newKbId, true);
 }, { immediate: true });
 
 watch(selectedTagIds, (newVal, oldVal) => {
@@ -2394,7 +2414,21 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
 </script>
 
 <template>
-  <template v-if="!isFAQ">
+  <div v-if="actions && !actions.read" class="knowledge-layout">
+    <div class="document-header">
+      <div class="document-title-row">
+        <h2 class="document-breadcrumb">
+          <button type="button" class="breadcrumb-link" @click="handleNavigateToKbList">{{ $t('menu.knowledgeBase') }}</button>
+          <t-icon name="chevron-right" class="breadcrumb-separator" />
+          {{ kbInfo.name }}
+        </h2>
+        <t-button v-if="actions.manage" variant="outline" @click="uiStore.openKBSettings(kbId, 'permissions')">
+          {{ $t('kbPolicy.title') }}
+        </t-button>
+      </div>
+    </div>
+  </div>
+  <template v-else-if="!isFAQ">
     <div class="knowledge-layout">
       <div class="document-header">
         <div class="document-header-title">
@@ -2676,7 +2710,7 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
                     :batch-mode="batchMode"
                     :can-edit="canEdit"
                     :can-download="canDownloadKnowledge"
-                    :can-mutate-knowledge="canMutateKnowledge"
+                    :can-mutate-knowledge="canMutateKnowledge" :can-move="actions?.move ?? canMutateKnowledge"
                     :trace-available-by-id="traceAvailableById"
                     :move-menu-mode="moveMenuMode"
                     :move-target-kbs="moveTargetKbs"
@@ -2702,7 +2736,7 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
                   <DocumentListView :kb-id="kbId" :items="cardList" :folder-options="folderOptions"
                     :sub-folders="visibleSubFolders"
                     :selected-ids="selectedIds"
-                    :can-edit="canEdit" :can-download="canDownloadKnowledge" :can-mutate-knowledge="canMutateKnowledge"
+                    :can-edit="canEdit" :can-download="canDownloadKnowledge" :can-mutate-knowledge="canMutateKnowledge" :can-move="actions?.move ?? canMutateKnowledge"
                     :trace-visible-ids="traceAvailableById"
                     :move-menu-mode="moveMenuMode"
                     :move-target-kbs="moveTargetKbs"
@@ -2755,7 +2789,7 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
 
       <!-- DocContent drawer (shared by documents tab and wiki source refs) -->
       <DocContent ref="docContentRef" :visible="isCardDetails" :details="details" :canEditKB="canEdit"
-        :canDownloadKB="canDownloadKnowledge" :kbId="kbId"
+        :canDownloadKB="canDownloadKnowledge" :allow-original-preview="!!kbInfo && (actions?.download ?? true)" :kbId="kbId"
         @closeDoc="closeDoc" @getDoc="getDoc" @summaryStateChange="syncDocumentSummaryState">
       </DocContent>
     </div>

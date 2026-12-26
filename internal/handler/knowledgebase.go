@@ -32,6 +32,7 @@ import (
 
 // KnowledgeBaseHandler defines the HTTP handler for knowledge base operations
 type KnowledgeBaseHandler struct {
+	policies           *repository.KBPolicyRepository
 	cfg                *config.Config
 	service            interfaces.KnowledgeBaseService
 	profileService     interfaces.KnowledgeBaseProfileService
@@ -63,8 +64,10 @@ func NewKnowledgeBaseHandler(
 	fileService interfaces.FileService,
 	storageResolver interfaces.StorageBackendResolver,
 	profileService interfaces.KnowledgeBaseProfileService,
+	policies *repository.KBPolicyRepository,
 ) *KnowledgeBaseHandler {
 	return &KnowledgeBaseHandler{
+		policies:           policies,
 		cfg:                cfg,
 		profileService:     profileService,
 		service:            service,
@@ -146,7 +149,27 @@ func buildKBResponse(
 	return m
 }
 
-// buildKBListResponse turns a slice of knowledge bases into a JSON-ready
+func kbDocumentRights(ctx context.Context, kbs []*types.KnowledgeBase) (map[string]access.KBRight, error) {
+	ids := make([]string, 0, len(kbs))
+	for _, kb := range kbs {
+		ids = append(ids, kb.ID)
+	}
+	return access.LookupRights(ctx, ids)
+}
+
+func documentExtras(value access.KBRight) gin.H {
+	return gin.H{"document_rights": value, "can_preview_kb_policy": value&access.Manage != 0}
+}
+
+// A manager without Read needs an entry to administer permissions but must
+// not receive document counts, generated descriptions, or storage details.
+func managementOverview(kb *types.KnowledgeBase, value access.KBRight) gin.H {
+	row := documentExtras(value)
+	row["id"], row["name"], row["type"], row["tenant_id"], row["creator_id"] = kb.ID, kb.Name, kb.Type, kb.TenantID, kb.CreatorID
+	return row
+}
+
+// writeKBListResponse turns a slice of knowledge bases into a JSON-ready
 // slice that mirrors the single-KB enrichment in buildKBResponse. Store
 // views are batch-resolved once via BatchResolveStoreView to keep the
 // list endpoint O(1) in vector-store service calls — the per-KB
@@ -160,13 +183,29 @@ func buildKBResponse(
 //
 // Resolver failures degrade gracefully: every own-tenant bound KB renders
 // as unavailable instead of breaking the list response.
-func (h *KnowledgeBaseHandler) buildKBListResponse(
-	ctx context.Context, kbs []*types.KnowledgeBase, callerTenantID uint64,
-) []interface{} {
+func (h *KnowledgeBaseHandler) writeKBListResponse(
+	c *gin.Context, kbs []*types.KnowledgeBase, callerTenantID uint64,
+) {
+	ctx := c.Request.Context()
+	rights, err := kbDocumentRights(ctx, kbs)
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 	defaultView := h.envDefaultStoreView(ctx)
 	storeViews := h.batchResolveKBStoreViews(ctx, kbs, callerTenantID)
 	out := make([]interface{}, 0, len(kbs))
 	for _, kb := range kbs {
+		var extras gin.H
+		if value, managed := rights[kb.ID]; managed {
+			if value&access.Read == 0 {
+				if value&access.Manage != 0 {
+					out = append(out, managementOverview(kb, value))
+				}
+				continue
+			}
+			extras = documentExtras(value)
+		}
 		var view types.StoreDisplay
 		switch {
 		case !kb.HasVectorStore():
@@ -181,9 +220,9 @@ func (h *KnowledgeBaseHandler) buildKBListResponse(
 				view = v
 			}
 		}
-		out = append(out, buildKBResponse(kb, view, nil))
+		out = append(out, buildKBResponse(kb, view, extras))
 	}
-	return out
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": out})
 }
 
 // sharedKBRow projects a SharedKnowledgeBaseInfo into a response payload
@@ -546,6 +585,10 @@ func (h *KnowledgeBaseHandler) validateAndGetKnowledgeBase(
 	c *gin.Context,
 ) (*types.KnowledgeBase, string, uint64, types.OrgMemberRole, error) {
 	id := secutils.SanitizeForLog(c.Param("id"))
+	if grant, ok := middleware.KBAccessFromContext(c); ok && grant.Rights != nil && *grant.Rights&access.Manage != 0 &&
+		grant.KnowledgeBase.ID == id && grant.Caller == middleware.KBAccessRequest(c).Caller {
+		return grant.KnowledgeBase, id, grant.EffectiveTenantID, grant.Permission, nil
+	}
 	grant, err := resolveHandlerKBAccess(c, id, h.service, h.kbShareService, h.agentShareService)
 	if err != nil {
 		return nil, id, 0, "", err
@@ -577,13 +620,20 @@ func (h *KnowledgeBaseHandler) GetKnowledgeBase(c *gin.Context) {
 		c.Error(err)
 		return
 	}
+	var extras gin.H
+	if grant, ok := middleware.KBAccessFromContext(c); ok && grant.Rights != nil {
+		if *grant.Rights&access.Read == 0 {
+			c.JSON(http.StatusOK, gin.H{"success": true, "data": managementOverview(kb, *grant.Rights)})
+			return
+		}
+		extras = documentExtras(*grant.Rights)
+	}
 	// Fill counts (knowledge_count, chunk_count, is_processing) so hover/detail shows correct numbers
 	if fillErr := h.service.FillKnowledgeBaseCounts(c.Request.Context(), kb); fillErr != nil {
 		logger.Warnf(c.Request.Context(), "Failed to fill KB counts for %s: %v", kb.ID, fillErr)
 	}
 	tenantID := c.GetUint64(types.TenantIDContextKey.String())
 	storeView := h.resolveKBStoreView(c.Request.Context(), kb, tenantID)
-	var extras map[string]interface{}
 	if kb.TenantID != tenantID && permission != "" {
 		// Include my_permission in data so frontend can show role (e.g. "只读") instead of "--" for agent-visible KBs
 		extras = map[string]interface{}{"my_permission": permission}
@@ -632,10 +682,7 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 		kbs = filterKnowledgeBasesForSharedAgent(kbs, agent)
 		kbs = filterKnowledgeBasesForAPIKeyScope(ctx, kbs)
 
-		c.JSON(http.StatusOK, gin.H{
-			"success": true,
-			"data":    h.buildKBListResponse(ctx, kbs, currentTenantID),
-		})
+		h.writeKBListResponse(c, kbs, currentTenantID)
 		return
 	}
 
@@ -699,10 +746,7 @@ func (h *KnowledgeBaseHandler) ListKnowledgeBases(c *gin.Context) {
 	enrichKBCreatorNames(ctx, h.userService, kbs)
 
 	callerTenantID := c.GetUint64(types.TenantIDContextKey.String())
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"data":    h.buildKBListResponse(ctx, kbs, callerTenantID),
-	})
+	h.writeKBListResponse(c, kbs, callerTenantID)
 }
 
 func filterKnowledgeBasesForAPIKeyScope(ctx context.Context, kbs []*types.KnowledgeBase) []*types.KnowledgeBase {
@@ -1807,9 +1851,32 @@ func (h *KnowledgeBaseHandler) ListMoveTargets(c *gin.Context) {
 		return
 	}
 
-	// Filter eligible targets
+	rights, err := kbDocumentRights(ctx, allKBs)
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
+	_, protectedSource := rights[sourceKBID]
+	var allowed map[string]bool
+	if protectedSource {
+		ids := make([]string, 0, len(rights))
+		for id, value := range rights {
+			if value&access.Edit != 0 && id != sourceKBID {
+				ids = append(ids, id)
+			}
+		}
+		allowed, err = access.ProtectedTransferTargets(ctx, sourceKBID, ids)
+		if err != nil {
+			c.Error(kbAccessHTTPError(err))
+			return
+		}
+	}
 	targets := make([]*types.KnowledgeBase, 0)
 	for _, kb := range allKBs {
+		value, managed := rights[kb.ID]
+		if (managed && value&access.Edit == 0) || (protectedSource && !allowed[kb.ID]) {
+			continue
+		}
 		if kb.ID == sourceKBID {
 			continue
 		}

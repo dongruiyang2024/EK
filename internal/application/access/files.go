@@ -70,6 +70,9 @@ func ResolveKBFile(
 	if err := types.AuthorizeTenantAPIKeyKnowledgeBases(ctx, kbID); err != nil {
 		return empty, err
 	}
+	if _, err := CheckDocumentRight(ctx, kbID, Download); err != nil {
+		return empty, err
+	}
 	file, resource, err := resolveFile(ctx, catalog, reference)
 	if err != nil {
 		return empty, err
@@ -93,6 +96,35 @@ func ResolveKBFile(
 	}
 	file.OwnerTenantID = owner
 	return file, nil
+}
+
+// CheckFileOrigins protects routes where a storage reference, rather than a
+// KB ID, selects the file. A path prefix alone proves no document ownership.
+func CheckFileOrigins(ctx context.Context, catalog FileCatalog, owner uint64, reference, messageID string) error {
+	if !KBPolicyPreviewEnabled() {
+		return nil
+	}
+	bindings, ok := catalog.(interfaces.MessageFileBindingLookup)
+	if !ok {
+		return ErrForbidden
+	}
+	origins, err := bindings.GetMessageFileBindings(ctx, owner, reference, messageID)
+	if err != nil {
+		return err
+	}
+	if origins == nil || (len(origins.KnowledgeBaseIDs) == 0 && !(messageID != "" && origins.MessageArtifact)) {
+		return ErrForbidden
+	}
+	rights, err := LookupRights(ctx, origins.KnowledgeBaseIDs)
+	if err != nil {
+		return err
+	}
+	for _, value := range rights {
+		if value&Download == 0 {
+			return ErrForbidden
+		}
+	}
+	return nil
 }
 
 // artifactRefState says whether a reference names one of this message's
@@ -213,6 +245,9 @@ func AuthorizeMessageFile(ctx context.Context, message *types.Message, reference
 	}
 	if kbShares.Bindings == nil {
 		kbShares.Bindings, _ = catalog.(interfaces.KBResourceLookup)
+	}
+	if err := CheckFileOrigins(ctx, catalog, owner, reference, message.ID); err != nil {
+		return FileAccess{}, err
 	}
 	kbAuthorized := false
 	if resource != nil && message.AgentTenantID != 0 && message.AgentTenantID != owner {

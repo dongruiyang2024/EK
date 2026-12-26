@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/handler"
 	"github.com/Tencent/WeKnora/internal/middleware"
@@ -554,28 +555,28 @@ func (g *rbacGuards) PathTenantMatch() gin.HandlerFunc {
 // at this level — Editor/Admin reads never go through "I just see it
 // because someone shared an agent". The kbID is read from the gin
 // param named in `param` (typically "id" for /knowledge-bases/:id/...).
-func (g *rbacGuards) KBAccessRead(param string) gin.HandlerFunc {
+func (g *rbacGuards) KBAccessRead(param string, operation ...access.KBRight) gin.HandlerFunc {
 	return middleware.RequireKBAccess(
 		middleware.KBIDFromParam(param),
 		types.OrgRoleViewer,
 		g.kbService,
 		g.kbShareService,
 		g.agentShareService,
-		g.cfg,
+		g.cfg, operation...,
 	)
 }
 
 // KBAccessWrite gates a KB-scoped mutating route on the caller having
 // at least Editor-level access (own KB or org-shared with editor).
 // Used by FAQ upsert, tag CRUD, chunk update/delete, etc.
-func (g *rbacGuards) KBAccessWrite(param string) gin.HandlerFunc {
+func (g *rbacGuards) KBAccessWrite(param string, operation ...access.KBRight) gin.HandlerFunc {
 	return middleware.RequireKBAccess(
 		middleware.KBIDFromParam(param),
 		types.OrgRoleEditor,
 		g.kbService,
 		g.kbShareService,
 		g.agentShareService,
-		g.cfg,
+		g.cfg, operation...,
 	)
 }
 
@@ -583,27 +584,27 @@ func (g *rbacGuards) KBAccessWrite(param string) gin.HandlerFunc {
 // the kb_id by walking a knowledge document (URL `:knowledge_id`)
 // back to its parent KB. Used by the chunk routes whose URL addresses
 // the chunk via /chunks/:knowledge_id rather than /knowledge-bases/:id.
-func (g *rbacGuards) KBAccessReadFromKnowledgeIDParam(param string) gin.HandlerFunc {
+func (g *rbacGuards) KBAccessReadFromKnowledgeIDParam(param string, operation ...access.KBRight) gin.HandlerFunc {
 	return middleware.RequireKBAccess(
 		middleware.KBIDFromKnowledgeIDParam(param, g.knowledgeService),
 		types.OrgRoleViewer,
 		g.kbService,
 		g.kbShareService,
 		g.agentShareService,
-		g.cfg,
+		g.cfg, operation...,
 	)
 }
 
 // KBAccessWriteFromKnowledgeIDParam mirrors KBAccessReadFromKnowledgeIDParam
 // for mutating routes (Editor minimum).
-func (g *rbacGuards) KBAccessWriteFromKnowledgeIDParam(param string) gin.HandlerFunc {
+func (g *rbacGuards) KBAccessWriteFromKnowledgeIDParam(param string, operation ...access.KBRight) gin.HandlerFunc {
 	return middleware.RequireKBAccess(
 		middleware.KBIDFromKnowledgeIDParam(param, g.knowledgeService),
 		types.OrgRoleEditor,
 		g.kbService,
 		g.kbShareService,
 		g.agentShareService,
-		g.cfg,
+		g.cfg, operation...,
 	)
 }
 

@@ -9,7 +9,8 @@ const (
 	// CallerContextKey captures the authenticated resource caller.
 	CallerContextKey ContextKey = "ResourceCaller"
 	// KBGrantsContextKey carries immutable operation grants.
-	KBGrantsContextKey ContextKey = "ResourceKBGrants"
+	KBGrantsContextKey         ContextKey = "ResourceKBGrants"
+	DocumentPoliciesContextKey ContextKey = "DocumentPolicies"
 	// KBTransferContextKey carries one admitted resource pair.
 	KBTransferContextKey ContextKey = "ResourceKBTransfer"
 	// SharedAgentGrantContextKey carries an authorized agent read scope.

@@ -126,7 +126,7 @@
                 </t-tooltip>
               </template>
               <!-- 导出 -->
-              <t-dropdown :options="faqExportOptions" trigger="click" placement="bottom-right"
+              <t-dropdown v-if="actions?.download !== false" :options="faqExportOptions" trigger="click" placement="bottom-right"
                 @click="handleFaqAction">
                 <t-tooltip :content="$t('knowledgeEditor.faqExport.exportButton')" placement="top">
                   <t-button variant="text" theme="default" class="content-bar-icon-btn" size="small"
@@ -176,7 +176,7 @@
                         {{ entry.standard_question }}
                       </div>
                       <div class="faq-card-actions">
-                        <t-popup v-if="canManage" v-model="entry.showMore" overlayClassName="card-more-popup"
+                        <t-popup v-if="canDeleteEntries" v-model="entry.showMore" overlayClassName="card-more-popup"
                           trigger="click" destroy-on-close placement="bottom-right"
                           @visible-change="(visible: boolean) => (entry.showMore = visible)">
                           <div class="card-more-btn" @click.stop>
@@ -322,7 +322,7 @@
           </div>
           <div class="faq-batch-bar-anchor">
             <FAQBatchBar :count="selectedRowKeys.length" :enabled-count="selectedEnabledCount"
-              :disabled-count="selectedDisabledCount" :can-edit="canEdit" :can-manage="canManage"
+              :disabled-count="selectedDisabledCount" :can-edit="canEdit" :can-manage="canDeleteEntries"
               :tag-loading="batchTagLoading" :status-action="batchStatusAction"
               :delete-loading="batchDeleteLoading" @cancel="clearFAQSelection" @batch-tag="openBatchTagDialog"
               @enable="handleBatchStatusChange(true)" @disable="handleBatchStatusChange(false)"
@@ -761,6 +761,7 @@ import { useAssistantDataChange } from '@/utils/assistantDataChange'
 import { ref, reactive, watch, onMounted, computed, nextTick, onUnmounted, h } from 'vue'
 import KnowledgeTagFilter from './KnowledgeTagFilter.vue'
 import { MessagePlugin, Icon as TIcon } from 'tdesign-vue-next'
+import { documentActions } from '../settings/permissionDraft'
 import { useConfirmDelete } from '@/components/settings/useConfirmDelete'
 import type { FormRules, FormInstanceFunctions } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -874,7 +875,9 @@ const isViaShare = computed(() => !!currentSharedKb.value)
 // tenant, not on creator_id, so a creator viewing their own KB from a
 // different tenant context will be 403'd on write. Otherwise: KB creator
 // (Contributor+) or tenant Admin+ in the home tenant.
+const actions = computed(() => documentActions(kbInfo.value?.document_rights))
 const canEdit = computed(() => {
+  if (actions.value) return actions.value.edit
   if (isViaShare.value) return orgStore.canEditKB(props.kbId, false)
   if (isOwner.value) return true
   if (authStore.hasRole('admin')) return true
@@ -885,13 +888,15 @@ const canEdit = computed(() => {
 // shared KBs only an 'admin' share grant qualifies — editor/viewer (and
 // even being the creator viewed via share) never grant delete/settings.
 const canManage = computed(() => {
+  if (actions.value) return actions.value.manage
   if (isViaShare.value) return orgStore.canManageKB(props.kbId, false)
   if (isOwner.value) return true
   if (authStore.hasRole('admin')) return true
   return orgStore.canManageKB(props.kbId, false)
 })
 
-const canSelectEntries = computed(() => canEdit.value || canManage.value)
+const canDeleteEntries = computed(() => actions.value?.edit ?? canManage.value)
+const canSelectEntries = computed(() => canEdit.value || canDeleteEntries.value)
 
 const faqExportOptions = computed(() => [
   { content: t('knowledgeEditor.faqExport.exportCSV'), value: 'export_csv' },
@@ -1577,7 +1582,7 @@ const handleSubmitEntry = async () => {
 }
 
 const handleBatchDelete = async () => {
-  if (!canManage.value || !selectedRowKeys.value.length || !props.kbId || batchActionLoading.value) return
+  if (!canDeleteEntries.value || !selectedRowKeys.value.length || !props.kbId || batchActionLoading.value) return
   const selectedIds = [...selectedRowKeys.value]
   batchDeleteLoading.value = true
   try {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/logger"
@@ -1062,6 +1063,14 @@ func (h *OrganizationHandler) ReviewJoinRequest(c *gin.Context) {
 // @Router       /knowledge-bases/{id}/shares [post]
 func (h *OrganizationHandler) ShareKnowledgeBase(c *gin.Context) {
 	ctx := c.Request.Context()
+	// Managed KBs have no cross-workspace grants during the preview.
+	if managed, err := access.CheckDocumentRight(ctx, c.Param("id"), access.Manage); err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	} else if managed {
+		c.Error(apperrors.NewForbiddenError("此知识库暂不支持跨空间共享"))
+		return
+	}
 
 	kbID := c.Param("id")
 	userID := c.GetString(types.UserIDContextKey.String())
@@ -1101,6 +1110,10 @@ func (h *OrganizationHandler) ShareKnowledgeBase(c *gin.Context) {
 // @Router       /knowledge-bases/{id}/shares [get]
 func (h *OrganizationHandler) ListKBShares(c *gin.Context) {
 	ctx := c.Request.Context()
+	if _, err := access.CheckDocumentRight(ctx, c.Param("id"), access.Manage); err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 
 	kbID := c.Param("id")
 	tenantID := c.GetUint64(types.TenantIDContextKey.String())
@@ -1165,6 +1178,14 @@ func (h *OrganizationHandler) ListKBShares(c *gin.Context) {
 // @Router       /knowledge-bases/{id}/shares/{share_id} [put]
 func (h *OrganizationHandler) UpdateSharePermission(c *gin.Context) {
 	ctx := c.Request.Context()
+	// Managed KBs have no cross-workspace grants during the preview.
+	if managed, err := access.CheckDocumentRight(ctx, c.Param("id"), access.Manage); err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	} else if managed {
+		c.Error(apperrors.NewForbiddenError("此知识库暂不支持跨空间共享"))
+		return
+	}
 
 	shareID := c.Param("share_id")
 	userID := c.GetString(types.UserIDContextKey.String())
@@ -1241,6 +1262,10 @@ func (h *OrganizationHandler) agentShareOnPath(c *gin.Context, shareID string) b
 // @Router       /knowledge-bases/{id}/shares/{share_id} [delete]
 func (h *OrganizationHandler) RemoveShare(c *gin.Context) {
 	ctx := c.Request.Context()
+	if _, err := access.CheckDocumentRight(ctx, c.Param("id"), access.Manage); err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 
 	shareID := c.Param("share_id")
 	userID := c.GetString(types.UserIDContextKey.String())
@@ -1369,9 +1394,24 @@ func (h *OrganizationHandler) ListSharedKnowledgeBases(c *gin.Context) {
 	// tenant's vector_store_id, vector_store_name, or
 	// vector_store_engine_type from the share endpoints. The share
 	// metadata (share_id, organization_id, etc.) is preserved as-is.
+	ids := make([]string, 0, len(sharedKBs))
+	for _, row := range sharedKBs {
+		if row.KnowledgeBase != nil {
+			ids = append(ids, row.KnowledgeBase.ID)
+		}
+	}
+	rights, err := access.LookupRights(ctx, ids)
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 	rows := make([]map[string]interface{}, 0, len(sharedKBs))
 	for _, info := range sharedKBs {
-		if info.KnowledgeBase != nil && !apiKeyMaySeeKB(ctx, info.KnowledgeBase.ID) {
+		kb := info.KnowledgeBase
+		if kb == nil || !apiKeyMaySeeKB(ctx, kb.ID) {
+			continue
+		}
+		if _, managed := rights[kb.ID]; managed {
 			continue
 		}
 		rows = append(rows, sharedKBRow(info, nil))
@@ -1749,9 +1789,24 @@ func (h *OrganizationHandler) ListOrganizationSharedKnowledgeBases(c *gin.Contex
 	// endpoints, so dropping the owner-side enrichment from the space
 	// view trades a small UI nicety for a strictly simpler invariant
 	// ("share endpoints never leak vector-store metadata").
+	ids := make([]string, 0, len(list))
+	for _, row := range list {
+		if row.KnowledgeBase != nil {
+			ids = append(ids, row.KnowledgeBase.ID)
+		}
+	}
+	rights, err := access.LookupRights(ctx, ids)
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 	rows := make([]map[string]interface{}, 0, len(list))
 	for _, item := range list {
-		if item.KnowledgeBase != nil && !apiKeyMaySeeKB(ctx, item.KnowledgeBase.ID) {
+		kb := item.KnowledgeBase
+		if kb == nil || !apiKeyMaySeeKB(ctx, kb.ID) {
+			continue
+		}
+		if _, managed := rights[kb.ID]; managed {
 			continue
 		}
 		extras := map[string]interface{}{"is_mine": item.IsMine}

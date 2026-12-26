@@ -120,6 +120,9 @@ func NewKnowledgeHandler(
 // requireKBOwnershipOrAdmin enforces the same "KB creator OR Admin+" matrix
 // used by OwnedKBOrAdmin for routes whose KB id comes from the request body.
 func (h *KnowledgeHandler) requireKBOwnershipOrAdmin(c *gin.Context, kbID string) error {
+	if managed, err := access.CheckDocumentRight(c.Request.Context(), kbID, access.Edit); err != nil || managed {
+		return kbAccessHTTPError(err)
+	}
 	evalErr := middleware.EvaluateOwnershipOrRole(
 		c.Request.Context(),
 		h.cfg,
@@ -191,6 +194,7 @@ func (h *KnowledgeHandler) resolveKnowledgeAndValidateKBAccess(
 	c *gin.Context,
 	knowledgeID string,
 	requiredPermission types.OrgMemberRole,
+	original ...access.KBRight,
 ) (*types.Knowledge, context.Context, error) {
 	ctx := c.Request.Context()
 	request := middleware.KBAccessRequest(c)
@@ -203,6 +207,15 @@ func (h *KnowledgeHandler) resolveKnowledgeAndValidateKBAccess(
 	}
 	if err := requireTenantAPIKeyKnowledgeBase(ctx, knowledge.KnowledgeBaseID); err != nil {
 		return nil, ctx, err
+	}
+	if len(original) > 0 {
+		managed, err := access.CheckDocumentRight(ctx, knowledge.KnowledgeBaseID, original[0])
+		if err != nil {
+			return nil, ctx, kbAccessHTTPError(err)
+		}
+		if managed {
+			requiredPermission = types.OrgRoleViewer
+		}
 	}
 	if grant, ok := resolvedKBAccess(c, knowledge.KnowledgeBaseID, requiredPermission); ok {
 		if grant.EffectiveTenantID != knowledge.TenantID {
@@ -221,6 +234,19 @@ func (h *KnowledgeHandler) resolveKnowledgeAndValidateKBAccess(
 	return knowledge, grant.Context(ctx), nil
 }
 
+// Write responses (including duplicate uploads) use the same visibility as
+// document details. Editing does not grant access to storage references.
+func documentResponse(c *gin.Context, row *types.Knowledge) *types.Knowledge {
+	grant, ok := middleware.KBAccessFromContext(c)
+	if !ok || grant.Rights == nil || row == nil {
+		return row
+	}
+	if grant.KnowledgeBase.ID != row.KnowledgeBaseID || grant.EffectiveTenantID != row.TenantID {
+		return nil
+	}
+	return access.DocumentView(row, *grant.Rights)
+}
+
 // handleDuplicateKnowledgeError handles cases where duplicate knowledge is detected
 // Returns true if the error was a duplicate error and was handled, false otherwise
 func (h *KnowledgeHandler) handleDuplicateKnowledgeError(c *gin.Context,
@@ -232,7 +258,7 @@ func (h *KnowledgeHandler) handleDuplicateKnowledgeError(c *gin.Context,
 		c.JSON(http.StatusConflict, gin.H{
 			"success": false,
 			"message": dupErr.Error(),
-			"data":    knowledge, // knowledge contains the existing document
+			"data":    documentResponse(c, knowledge), // knowledge contains the existing document
 			"code":    fmt.Sprintf("duplicate_%s", duplicateType),
 		})
 		return true
@@ -456,7 +482,7 @@ func (h *KnowledgeHandler) CreateKnowledgeFromFile(c *gin.Context) {
 	)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -561,7 +587,7 @@ func (h *KnowledgeHandler) CreateKnowledgeFromURL(c *gin.Context) {
 	)
 	c.JSON(http.StatusCreated, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -622,7 +648,7 @@ func (h *KnowledgeHandler) CreateManualKnowledge(c *gin.Context) {
 		secutils.SanitizeForLog(knowledge.ID))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -667,11 +693,21 @@ func (h *KnowledgeHandler) GetKnowledge(c *gin.Context) {
 		return
 	}
 
+	visible, err := visibleDocumentRows(ctx, []*types.Knowledge{knowledge})
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
+	if len(visible) == 0 {
+		c.Error(kbAccessHTTPError(access.ErrForbidden))
+		return
+	}
+	knowledge = visible[0]
 	logger.Infof(ctx, "Knowledge retrieved successfully, ID: %s, title: %s",
 		secutils.SanitizeForLog(knowledge.ID), secutils.SanitizeForLog(knowledge.Title))
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -1170,6 +1206,13 @@ func (h *KnowledgeHandler) ListKnowledge(c *gin.Context) {
 		return
 	}
 
+	if rows, ok := result.Data.([]*types.Knowledge); ok {
+		result.Data, err = visibleDocumentRows(ctx, rows)
+		if err != nil {
+			c.Error(kbAccessHTTPError(err))
+			return
+		}
+	}
 	logger.Infof(
 		ctx,
 		"Knowledge list retrieved successfully, knowledge base ID: %s, total: %d",
@@ -2061,7 +2104,7 @@ func (h *KnowledgeHandler) DownloadKnowledgeFile(c *gin.Context) {
 	// Keep a handler-level Editor check in addition to the route guard. The
 	// original file is more sensitive than parsed-content reads and must not
 	// be downloadable through a read-only organization share.
-	_, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleEditor)
+	_, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleEditor, access.Download)
 	if err != nil {
 		c.Error(err)
 		return
@@ -2105,7 +2148,7 @@ func (h *KnowledgeHandler) PreviewKnowledgeFile(c *gin.Context) {
 		return
 	}
 
-	_, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleViewer)
+	_, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, id, types.OrgRoleViewer, access.Download)
 	if err != nil {
 		c.Error(err)
 		return
@@ -2240,6 +2283,11 @@ func (h *KnowledgeHandler) GetKnowledgeBatch(c *gin.Context) {
 		knowledges = filterKnowledgesByKBAllowSet(knowledges, allowedKBSet)
 	}
 
+	knowledges, err = visibleDocumentRows(ctx, knowledges)
+	if err != nil {
+		c.Error(kbAccessHTTPError(err))
+		return
+	}
 	h.attachLastActivity(ctx, knowledges)
 
 	logger.Infof(ctx, "Batch knowledge retrieval successful, requested count: %d, returned count: %d",
@@ -2285,6 +2333,20 @@ func spansLastActivity(updatedAt time.Time, rows []types.KnowledgeProcessingSpan
 		last = latestActivity(last, row.UpdatedAt)
 	}
 	return last
+}
+
+func visibleDocumentRows(ctx context.Context, rows []*types.Knowledge) ([]*types.Knowledge, error) {
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row != nil {
+			ids = append(ids, row.KnowledgeBaseID)
+		}
+	}
+	rights, err := access.LookupRights(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return access.VisibleDocuments(rows, rights), nil
 }
 
 // attachLastActivity sets LastActivityAt on in-flight rows. updated_at only
@@ -2419,7 +2481,7 @@ func (h *KnowledgeHandler) UpdateKnowledge(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Knowledge updated successfully",
-		"data":    updated,
+		"data":    documentResponse(c, updated),
 	})
 }
 
@@ -2465,7 +2527,7 @@ func (h *KnowledgeHandler) RegenerateKnowledgeSummary(c *gin.Context) {
 		}
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": knowledge})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": documentResponse(c, knowledge)})
 }
 
 // UpdateManualKnowledge godoc
@@ -2523,7 +2585,7 @@ func (h *KnowledgeHandler) UpdateManualKnowledge(c *gin.Context) {
 	logger.Infof(ctx, "Manual knowledge updated successfully, knowledge ID: %s", id)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -2599,7 +2661,7 @@ func (h *KnowledgeHandler) ReparseKnowledge(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Knowledge reparse task submitted",
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 
@@ -2653,7 +2715,7 @@ func (h *KnowledgeHandler) CancelKnowledgeParse(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "Knowledge parse cancelled",
-		"data":    knowledge,
+		"data":    documentResponse(c, knowledge),
 	})
 }
 

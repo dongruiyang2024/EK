@@ -14,6 +14,8 @@ import (
 	"go.uber.org/dig"
 
 	"github.com/Tencent/WeKnora/internal/agent/operations"
+	"github.com/Tencent/WeKnora/internal/application/access"
+	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/application/service"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/handler"
@@ -21,6 +23,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/mcpserver"
 	"github.com/Tencent/WeKnora/internal/middleware"
+	"github.com/Tencent/WeKnora/internal/storageurl"
 	"github.com/Tencent/WeKnora/internal/tracing/langfuse"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
 
@@ -30,6 +33,7 @@ import (
 // RouterParams 路由参数
 type RouterParams struct {
 	dig.In
+	KBPolicy *repository.KBPolicyRepository
 
 	Config                       *config.Config
 	FileService                  interfaces.FileService
@@ -144,6 +148,15 @@ func NewRouter(params RouterParams) *gin.Engine {
 	r.Use(middleware.Logger())
 	r.Use(middleware.Recovery())
 	r.Use(middleware.ErrorHandler())
+	if access.KBPolicyPreviewEnabled() {
+		if params.KBPolicy == nil {
+			panic("document permissions require the policy repository")
+		}
+		r.Use(func(c *gin.Context) {
+			c.Request = c.Request.WithContext(access.WithDocumentPolicies(storageurl.WithForcedHandleMode(c.Request.Context()), params.KBPolicy))
+			c.Next()
+		})
+	}
 
 	// 健康检查（不需要认证）
 	r.GET("/health", func(c *gin.Context) {
@@ -196,7 +209,10 @@ func NewRouter(params RouterParams) *gin.Engine {
 
 	// Short-lived capability URLs for IM and other clients that cannot attach
 	// WeKnora authentication headers.
-	serveResourceGrants(r, params.ResourceCatalog, params.TenantService, params.FileService, params.StorageBackendResolver)
+	// Bearer links cannot re-check the member's current rights.
+	if !access.KBPolicyPreviewEnabled() {
+		serveResourceGrants(r, params.ResourceCatalog, params.TenantService, params.FileService, params.StorageBackendResolver)
+	}
 
 	// Sandbox terminal WebSocket (self-authenticated via a short-lived
 	// query ticket — see RegisterSandboxTerminalRoutes; browsers cannot set
@@ -214,11 +230,13 @@ func NewRouter(params RouterParams) *gin.Engine {
 	// 文件服务：统一代理本地/MinIO/COS/TOS存储后端（需要认证）
 	serveFilesWithResources(r, params.FileService, params.StorageBackendResolver, params.ResourceCatalog)
 
-	// Presigned file access: no auth required, signature-verified.
-	servePresignedFiles(r, params.TenantService, params.StorageBackendResolver)
+	if !access.KBPolicyPreviewEnabled() {
+		// Presigned file access: no auth required, signature-verified.
+		servePresignedFiles(r, params.TenantService, params.StorageBackendResolver)
 
-	// Diagnostic preview of presigned URLs (Admin only, behind auth middleware).
-	servePresignedPreview(r, params.Config, params.StorageBackendResolver, params.ResourceCatalog)
+		// Diagnostic preview of presigned URLs (Admin only, behind auth middleware).
+		servePresignedPreview(r, params.Config, params.StorageBackendResolver, params.ResourceCatalog)
+	}
 
 	// Langfuse observability — only active when LANGFUSE_* env vars are set.
 	// The middleware is registered unconditionally; when disabled it's a no-op.

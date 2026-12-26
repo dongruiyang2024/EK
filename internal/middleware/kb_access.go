@@ -188,6 +188,7 @@ func RequireKBAccess(
 	kbShareService interfaces.KBShareService,
 	agentShareService interfaces.AgentShareService,
 	cfg *config.Config,
+	operation ...access.KBRight,
 ) gin.HandlerFunc {
 	warnOnNilConfig(cfg)
 	return func(c *gin.Context) {
@@ -205,7 +206,7 @@ func RequireKBAccess(
 			return
 		}
 
-		grant, err := resolveKBAccess(ctx, c, kbID, requiredPermission, kbService, kbShareService, agentShareService)
+		grant, err := resolveKBAccess(ctx, c, kbID, requiredPermission, kbService, kbShareService, agentShareService, operation...)
 		switch {
 		case stderrors.Is(err, access.ErrUnauthorized):
 			_ = c.Error(apperrors.NewUnauthorizedError("Unauthorized"))
@@ -274,8 +275,12 @@ func resolveKBAccess(
 	kbService KBLookup,
 	kbShareService interfaces.KBShareService,
 	agentShareService interfaces.AgentShareService,
+	operation ...access.KBRight,
 ) (*KBAccess, error) {
 	request := KBAccessRequest(c)
+	if len(operation) > 0 {
+		request.Right = operation[0]
+	}
 	if request.Caller.TenantID == 0 {
 		return nil, access.ErrUnauthorized
 	}

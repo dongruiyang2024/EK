@@ -343,7 +343,7 @@ func (h *TenantMemberHandler) UpdateMemberRole(c *gin.Context) {
 		switch {
 		case errors.Is(err, service.ErrMembershipNotFound):
 			c.Error(apperrors.NewNotFoundError("membership not found"))
-		case errors.Is(err, service.ErrLastOwner):
+		case errors.Is(err, service.ErrLastOwner), errors.Is(err, apprepo.ErrLastKBManager):
 			c.Error(apperrors.NewConflictError(err.Error()))
 		case errors.Is(err, service.ErrInvalidTenantRole):
 			c.Error(apperrors.NewValidationError(err.Error()))
@@ -386,7 +386,7 @@ func (h *TenantMemberHandler) RemoveMember(c *gin.Context) {
 		switch {
 		case errors.Is(err, service.ErrMembershipNotFound):
 			c.Error(apperrors.NewNotFoundError("membership not found"))
-		case errors.Is(err, service.ErrLastOwner):
+		case errors.Is(err, service.ErrLastOwner), errors.Is(err, apprepo.ErrLastKBManager):
 			c.Error(apperrors.NewConflictError(err.Error()))
 		default:
 			logger.Errorf(ctx, "RemoveMember failed: user=%s tenant=%d err=%v",
@@ -428,7 +428,7 @@ func (h *TenantMemberHandler) LeaveTenant(c *gin.Context) {
 		switch {
 		case errors.Is(err, service.ErrMembershipNotFound):
 			c.Error(apperrors.NewNotFoundError("you are not a member of this workspace"))
-		case errors.Is(err, service.ErrLastOwner):
+		case errors.Is(err, service.ErrLastOwner), errors.Is(err, apprepo.ErrLastKBManager):
 			c.Error(apperrors.NewConflictError(err.Error()))
 		default:
 			logger.Errorf(ctx, "LeaveTenant failed: user=%s tenant=%d err=%v",

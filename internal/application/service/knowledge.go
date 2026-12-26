@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/application/service/retriever"
 	"github.com/Tencent/WeKnora/internal/config"
@@ -812,6 +813,10 @@ func (s *knowledgeService) GetKnowledgeFile(ctx context.Context, id string) (io.
 		return nil, "", err
 	}
 
+	if _, err := access.CheckDocumentRight(ctx, knowledge.KnowledgeBaseID, access.Download); err != nil {
+		return nil, "", err
+	}
+
 	// Manual knowledge stores content in Metadata — stream it directly as a .md file.
 	if knowledge.IsManual() {
 		meta, err := knowledge.ManualMetadata()
@@ -928,18 +933,32 @@ func (s *knowledgeService) GetKnowledgeBatchWithSharedAccess(ctx context.Context
 	}
 	ownList := make([]*types.Knowledge, 0, len(rows))
 	foundSet := make(map[string]bool)
-	appendAllowed := func(k *types.Knowledge) {
+	// A batch may contain many documents in the same KB.
+	checked := make(map[types.KnowledgeSearchScope]bool)
+	appendAllowed := func(k *types.Knowledge) error {
 		if k == nil || foundSet[k.ID] {
-			return
+			return nil
 		}
-		allowed, err := permissions.Check(k.KnowledgeBaseID, k.TenantID, types.OrgRoleViewer)
-		if err == nil && allowed {
+		scope := types.KnowledgeSearchScope{TenantID: k.TenantID, KBID: k.KnowledgeBaseID}
+		allowed, ok := checked[scope]
+		if !ok {
+			var checkErr error
+			allowed, checkErr = permissions.Check(k.KnowledgeBaseID, k.TenantID, types.OrgRoleViewer)
+			if errors.Is(checkErr, access.ErrPolicyUnavailable) {
+				return checkErr
+			}
+			checked[scope] = allowed && checkErr == nil
+			allowed = checked[scope]
+		}
+		if allowed {
 			ownList = append(ownList, k)
-			foundSet[k.ID] = true
 		}
+		return nil
 	}
 	for _, k := range rows {
-		appendAllowed(k)
+		if err := appendAllowed(k); err != nil {
+			return nil, err
+		}
 		if k != nil {
 			foundSet[k.ID] = true
 		}
@@ -953,7 +972,9 @@ func (s *knowledgeService) GetKnowledgeBatchWithSharedAccess(ctx context.Context
 			return nil, err
 		}
 		if err == nil {
-			appendAllowed(k)
+			if err := appendAllowed(k); err != nil {
+				return nil, err
+			}
 		}
 		foundSet[id] = true
 	}
@@ -1211,13 +1232,35 @@ func (s *knowledgeService) SearchKnowledge(ctx context.Context, keyword string, 
 	if len(scopes) == 0 {
 		return nil, false, 0, nil
 	}
-	return s.repo.SearchKnowledgeInScopes(ctx, scopes, keyword, offset, limit, fileTypes)
+	return s.SearchKnowledgeForScopes(ctx, scopes, keyword, offset, limit, fileTypes)
 }
 
 // SearchKnowledgeForScopes searches knowledge within the given scopes (e.g. for shared agent context).
 func (s *knowledgeService) SearchKnowledgeForScopes(ctx context.Context, scopes []types.KnowledgeSearchScope, keyword string, offset, limit int, fileTypes []string) ([]*types.Knowledge, bool, int64, error) {
-	if len(scopes) == 0 {
-		return nil, false, 0, nil
+	ids := make([]string, 0, len(scopes))
+	for _, s := range scopes {
+		ids = append(ids, s.KBID)
 	}
-	return s.repo.SearchKnowledgeInScopes(ctx, scopes, keyword, offset, limit, fileTypes)
+	rights, err := access.LookupRights(ctx, ids)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	// Restrict the query itself so a hidden document never affects counts or pagination.
+	if len(rights) > 0 {
+		allowed := make([]types.KnowledgeSearchScope, 0, len(scopes))
+		for _, scope := range scopes {
+			if value, managed := rights[scope.KBID]; !managed || value&access.Read != 0 {
+				allowed = append(allowed, scope)
+			}
+		}
+		scopes = allowed
+	}
+	if len(scopes) == 0 {
+		return []*types.Knowledge{}, false, 0, nil
+	}
+	rows, more, total, err := s.repo.SearchKnowledgeInScopes(ctx, scopes, keyword, offset, limit, fileTypes)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	return access.VisibleDocuments(rows, rights), more, total, nil
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/filetransport"
 	"github.com/Tencent/WeKnora/internal/logger"
@@ -65,8 +66,15 @@ func (h *KnowledgeHandler) BatchDownloadKnowledge(c *gin.Context) {
 	}
 
 	kbID := c.Param("id")
+	required := types.OrgRoleEditor
+	if managed, err := access.CheckDocumentRight(c.Request.Context(), kbID, access.Download); err != nil {
+		_ = c.Error(kbAccessHTTPError(err))
+		return
+	} else if managed {
+		required = types.OrgRoleViewer
+	}
 	grant, err := resolveHandlerKBAccessFor(
-		c, kbID, h.kbService, h.kbShareService, h.agentShareService, types.OrgRoleEditor,
+		c, kbID, h.kbService, h.kbShareService, h.agentShareService, required,
 	)
 	if err != nil {
 		_ = c.Error(err)
