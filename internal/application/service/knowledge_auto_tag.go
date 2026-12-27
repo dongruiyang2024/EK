@@ -114,6 +114,7 @@ func (s *KnowledgeAutoTagService) Handle(ctx context.Context, task *asynq.Task) 
 	if err := json.Unmarshal(task.Payload(), &payload); err != nil {
 		return fmt.Errorf("unmarshal knowledge auto tag payload: %w", err)
 	}
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "tags")
 	ctx = types.WithExecutionTenant(ctx, payload.TenantID)
 	if payload.Language != "" {
 		ctx = context.WithValue(ctx, types.LanguageContextKey, payload.Language)
@@ -235,6 +236,9 @@ func (s *KnowledgeAutoTagService) Handle(ctx context.Context, task *asynq.Task) 
 	response, err := classifyExistingTags(ctx, chatModel, tags, content, config.MaxTags)
 	if err != nil {
 		s.tracker().FailSpan(ctx, span, "AUTO_TAG_MODEL_CALL_FAILED", err.Error(), err)
+		if types.EKStandardEnabled() {
+			return fmt.Errorf("automatic classification: %v: %w", err, asynq.SkipRetry)
+		}
 		return err
 	}
 

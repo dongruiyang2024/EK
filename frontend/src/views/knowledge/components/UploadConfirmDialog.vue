@@ -658,6 +658,11 @@
                 </div>
 
               <footer class="modal-footer">
+                <div v-if="paidSteps.length" class="model-cost">
+                  <strong>{{ paidSteps.join(' · ') }}</strong>
+                  <div>相关文本将发送至企业模型服务，可能包含全文。按实际 Token 用量从企业余额扣费。</div>
+                  <div v-if="mode === 'reparse'">重新解析会发起新调用，已处理过的内容也会重新计费。</div>
+                </div>
                 <t-button theme="default" variant="outline" @click="handleCancel">
                   {{ t('uploadConfirm.cancel') }}
                 </t-button>
@@ -676,6 +681,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { MessagePlugin } from 'tdesign-vue-next'
 import ModelSelector from '@/components/ModelSelector.vue'
 import KBParserSettings from '../settings/KBParserSettings.vue'
@@ -838,6 +844,16 @@ const tagsLoadFailed = ref(false)
 const chunkingMoreOpen = ref(false)
 const activeSection = ref<ConfigSectionKey>('tags')
 const uiState = ref<UploadUIState>(createDefaultUIState())
+const deployment = useDeploymentCapabilitiesStore()
+const paidSteps = computed(() => {
+  if (!deployment.capabilities['settings.ek_account']?.supported) return []
+  const steps: string[] = []
+  if (props.kbInfo?.indexing_strategy?.vector_enabled !== false) steps.push('文档向量化')
+  if (uiState.value.summaryEnabled) steps.push('摘要')
+  if (uiState.value.questionGenerationConfig.enabled) steps.push('问题生成')
+  if (props.kbInfo?.auto_tag_config?.enabled) steps.push('自动标签')
+  return steps
+})
 // Destination folder for this batch. Pre-filled from the sidebar tree, but
 // editable here so browsing a folder never silently decides where files land.
 const localTargetFolder = ref('')
@@ -2489,8 +2505,18 @@ const handleConfirm = () => {
   width: 100%;
 }
 
+.model-cost {
+  flex: 1 1 260px;
+  color: var(--td-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+  strong { font-weight: 500; color: var(--td-text-color-primary); }
+}
+
 .modal-footer {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   flex-shrink: 0;
   justify-content: flex-end;
   gap: 12px;

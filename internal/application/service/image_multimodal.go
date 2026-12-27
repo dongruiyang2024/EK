@@ -1055,6 +1055,7 @@ func (s *ImageMultimodalService) enqueueKnowledgePostProcessTask(
 	}
 
 	taskPayload := types.KnowledgePostProcessPayload{
+		EKOperation:     types.EKOperationFromContext(ctx),
 		TenantID:        payload.TenantID,
 		KnowledgeID:     payload.KnowledgeID,
 		KnowledgeBaseID: payload.KnowledgeBaseID,

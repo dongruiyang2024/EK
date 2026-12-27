@@ -160,3 +160,11 @@ EK 后端从环境变量读取 `EK_GATEWAY_URL` 和 `EK_DEPLOYMENT_TOKEN`。仅�
 标准环境明确设置 `EK_STANDARD=true`。配置企业地址或部署凭据也会启用相同限制。配套设置 `EK_CHAT_MODEL`、`EK_EMBEDDING_MODEL`、`EK_EMBEDDING_DIMENSION`。标准版始终启用文档权限。请求限定文本，问答、改写、会话标题、查询向量分别按 `knowledge_qa`、`query_rewrite`、`session_title`、`query_embedding` 定价。未指定输出预算时请求上限 2048 token。旧模型 ID 不可复用，模型或向量维度变化必须事先核算重建成本。配置失效时不回退到客户密钥。系统管理员在「企业账户」按日期、空间、发起人、用途或操作号查账。操作分组金额显示本页小计。
 
 运行 `go test -count=1 -run TestEK ./internal/ekgateway ./internal/application/service ./internal/router ./internal/handler` 验证本机模拟端点、凭据隔离、旧绑定、直连接口与错误提示。未接外部商业模型。生产开放前仍须按第 5 节核实实账及数据外发。
+
+### 08 导入、重投和可选步骤
+
+一个文件的处理任务带一个操作号，后台沿用原发起人，缺少人员身份的任务标为 system。调用号区分步骤、用途和批次。向量化每批最多 16 段，失败时停止，不提交不完整向量。正文索引失败标为失败。可选摘要失败保留可检索正文，单独记录摘要状态。标准导入用途包括 index、document_summary、document_auto_tag、question_generation，按启用项配价。文件、手工录入和重新解析的确认窗口列出处理项目及外发内容。
+
+**人工恢复**　旧任务如无计费标识，不允许补发模型请求。重投已结算的调用只返回已有状态，网关不保存可供重放的文档向量或回答。缺输出时先凭操作号核对已结费用。确认成本并补足余额后，用户可重新解析，属于一次新的付费任务，可能对相同内容重新计费。暂不支持从任意批次续传。
+
+**测试记录**　隔离 PostgreSQL 上用返修规范的文本联测 EK 适配器与 Sub2API 企业路由，鉴权中的分组密钥查验与上游模型使用替身。1 元测试余额，文档向量、查询向量各 0.000002 元，流式回答 0.30 元，重复提交首批未转发，余额 0.699996 元，3 笔消费。未覆盖真实解析器、向量库和供应商全链路。运行 `go test -count=1 -run TestEK ./internal/ekgateway ./internal/application/service ./internal/application/service/retriever` 复测批次中断、重投、无权任务、摘要状态与重试次数。

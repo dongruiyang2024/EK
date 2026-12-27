@@ -84,7 +84,7 @@ func (m model) GetModelName() string { return m.info.Name }
 func (m model) GetModelID() string   { return m.info.ID }
 func (m model) GetDimensions() int   { return m.info.Parameters.EmbeddingParameters.Dimension }
 
-func request(ctx context.Context, path, purpose string, payload any) (io.ReadCloser, error) {
+func request(ctx context.Context, path, purpose string, batch int, payload any) (io.ReadCloser, error) {
 	base, token, e := Connection()
 	if e != nil {
 		return nil, e
@@ -101,6 +101,17 @@ func request(ctx context.Context, path, purpose string, payload any) (io.ReadClo
 	if op == "" {
 		op = uuid.NewString()
 	}
+	callID := uuid.NewString()
+	if job := types.EKOperationFromContext(ctx); job != nil {
+		if job.ID == "" || job.Actor == "" || job.Step == "" {
+			return nil, ErrRestricted
+		}
+		op, actor = job.ID, job.Actor
+		callID = fmt.Sprintf("%s.%s.%s.%d", op, job.Step, purpose, batch)
+	} else if purpose == "index" || purpose == "document_summary" || purpose == "question_generation" || purpose == "document_auto_tag" {
+		// A task queued before the metering migration has no idempotency identity.
+		return nil, ErrRestricted
+	}
 	raw, e := json.Marshal(payload)
 	if e != nil {
 		return nil, ErrRestricted
@@ -114,7 +125,7 @@ func request(ctx context.Context, path, purpose string, payload any) (io.ReadClo
 	req.Header.Set("X-EK-Space", strconv.FormatUint(space, 10))
 	req.Header.Set("X-EK-Actor", actor)
 	req.Header.Set("X-EK-Operation", op)
-	req.Header.Set("X-EK-Call", uuid.NewString())
+	req.Header.Set("X-EK-Call", callID)
 	req.Header.Set("X-EK-Purpose", purpose)
 	// Do not pass this request through the generic provider retry chain.
 	client := http.Client{Timeout: 5 * time.Minute, CheckRedirect: NoRedirect}
@@ -171,7 +182,7 @@ func (m model) send(ctx context.Context, messages []chat.Message, opts *chat.Cha
 			body["top_p"] = opts.TopP
 		}
 	}
-	return request(ctx, "chat/completions", purpose, body)
+	return request(ctx, "chat/completions", purpose, 0, body)
 }
 
 type completion struct {
@@ -268,13 +279,24 @@ func (m model) BatchEmbed(ctx context.Context, texts []string) ([][]float32, err
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	if !types.IsEmbedQuery(ctx) {
-		return nil, ErrRestricted
+	if types.IsEmbedQuery(ctx) {
+		return m.vectors(ctx, "query_embedding", 0, texts)
 	}
-	return m.vectors(ctx, "query_embedding", texts)
+	// Limit the reservation to 16 texts at a time. Stop at the first failure;
+	// a partial vector set cannot make a document searchable.
+	const batchSize = 16
+	out := make([][]float32, 0, len(texts))
+	for i := 0; i < len(texts); i += batchSize {
+		vectors, e := m.vectors(ctx, "index", i/batchSize, texts[i:min(len(texts), i+batchSize)])
+		if e != nil {
+			return nil, e
+		}
+		out = append(out, vectors...)
+	}
+	return out, nil
 }
-func (m model) vectors(ctx context.Context, purpose string, texts []string) ([][]float32, error) {
-	body, e := request(ctx, "embeddings", purpose, map[string]any{"input": texts, "model": m.info.Name, "encoding_format": "float"})
+func (m model) vectors(ctx context.Context, purpose string, batch int, texts []string) ([][]float32, error) {
+	body, e := request(ctx, "embeddings", purpose, batch, map[string]any{"input": texts, "model": m.info.Name, "encoding_format": "float"})
 	if e != nil {
 		return nil, e
 	}

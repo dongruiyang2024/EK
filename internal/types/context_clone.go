@@ -71,6 +71,7 @@ var contextCloneAcrossDetach = map[ContextKey]bool{
 	// GinMiddleware opened, rather than each auto-creating an orphan.
 	LoggerContextKey:        true,
 	RequestIDContextKey:     true,
+	ekOperationKey:          true,
 	LanguageContextKey:      true,
 	LangfuseTraceContextKey: true,
 

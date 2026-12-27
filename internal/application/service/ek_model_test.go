@@ -40,3 +40,12 @@ func TestEKModelService(t *testing.T) {
 		t.Fatal("rerank allowed")
 	}
 }
+
+func TestEKOptionalSummaryFailurePreservesIndex(t *testing.T) {
+	t.Setenv("EK_STANDARD", "true")
+	doc := &types.Knowledge{ParseStatus: types.ParseStatusCompleted, SummaryStatus: types.SummaryStatusProcessing}
+	applyRetryableSummaryFailureState(doc, []*types.Chunk{{Content: "第 3 条 不同订单须分单提交。"}}, false)
+	if doc.ParseStatus != types.ParseStatusCompleted || doc.SummaryStatus != types.SummaryStatusFailed {
+		t.Fatal(doc.ParseStatus, doc.SummaryStatus)
+	}
+}

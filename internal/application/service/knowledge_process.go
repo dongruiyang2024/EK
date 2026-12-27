@@ -742,7 +742,7 @@ func (s *knowledgeService) processChunks(ctx context.Context,
 			// task has attempts left, leave the row processing and hand the
 			// error to the queue so the idempotent parse runs again; only the
 			// final attempt (or a caller without a retry loop) records failure.
-			willRetry := summaryTaskWillRetry(ctx)
+			willRetry := !types.EKStandardEnabled() && summaryTaskWillRetry(ctx)
 			if !willRetry {
 				knowledge.ParseStatus = types.ParseStatusFailed
 				knowledge.ErrorMessage = err.Error()
@@ -1371,6 +1371,7 @@ func (s *knowledgeService) ProcessSummaryGeneration(ctx context.Context, t *asyn
 		logger.Errorf(ctx, "Failed to unmarshal summary generation payload: %v", err)
 		return nil // Don't retry on unmarshal error
 	}
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "summary")
 	logger.Infof(ctx, "Processing summary generation for knowledge: %s", payload.KnowledgeID)
 
 	// Set tenant and language context
@@ -1399,6 +1400,9 @@ func (s *knowledgeService) ProcessSummaryGeneration(ctx context.Context, t *asyn
 				return nil
 			}
 			logger.Warnf(ctx, "Summary refresh failed for knowledge %s: %v", payload.KnowledgeID, err)
+			if types.EKStandardEnabled() {
+				return fmt.Errorf("summary refresh: %v: %w", err, asynq.SkipRetry)
+			}
 			if errors.Is(err, errInsufficientSummaryContent) {
 				return nil
 			}
@@ -1547,7 +1551,7 @@ func (s *knowledgeService) ProcessSummaryGeneration(ctx context.Context, t *asyn
 		summaryOut["error"] = previewText(generationErr.Error(), 500)
 		summaryOut["error_type"] = fmt.Sprintf("%T", generationErr)
 
-		if summaryTaskWillRetry(ctx) {
+		if !types.EKStandardEnabled() && summaryTaskWillRetry(ctx) {
 			applyRetryableSummaryFailureState(knowledge, textChunks, true)
 			if updateErr := s.saveSummaryState(ctx, knowledge); updateErr != nil {
 				logger.Warnf(ctx, "Failed to mark summary pending for retry: %v", updateErr)
@@ -1658,7 +1662,9 @@ func (s *knowledgeService) ProcessSummaryGeneration(ctx context.Context, t *asyn
 	// viewer can show "this is what the LLM produced" at a glance,
 	// without hopping to the knowledge-detail page. Capped to keep
 	// span rows compact.
-	summaryOut["summary_preview"] = previewText(summary, 240)
+	if !types.EKStandardEnabled() {
+		summaryOut["summary_preview"] = previewText(summary, 240)
+	}
 	if err := s.saveSummaryState(ctx, knowledge); err != nil {
 		logger.Errorf(ctx, "Failed to update knowledge description: %v", err)
 		summaryErr = err
@@ -1764,6 +1770,7 @@ func (s *knowledgeService) ProcessQuestionGeneration(ctx context.Context, t *asy
 		logger.Errorf(ctx, "Failed to unmarshal question generation payload: %v", err)
 		return nil // Don't retry on unmarshal error
 	}
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, fmt.Sprintf("questions-%d", payload.BatchIndex))
 	if len(payload.ChunkIDs) > 0 || payload.ChunkID != "" {
 		return s.processQuestionGenerationForChunks(ctx, t, payload)
 	}
@@ -2060,10 +2067,13 @@ func (s *knowledgeService) processQuestionGenerationForKnowledge(ctx context.Con
 
 		generationRevision := chunk.ContentRevision
 		llmCallAttempts++
-		questions, err := s.generateQuestionsWithContext(ctx, chatModel, enrichContent(chunk), prevContent, nextContent,
+		questions, err := s.generateQuestionsWithContext(types.WithEKOperation(ctx, payload.EKOperation, fmt.Sprintf("question-%d", i)), chatModel, enrichContent(chunk), prevContent, nextContent,
 			knowledge.Title, questionCount, customInstructions)
 		if err != nil {
 			llmCallFailed++
+			if types.EKStandardEnabled() {
+				break
+			}
 			logger.Warnf(ctx, "Failed to generate questions for chunk %s: %v", chunk.ID, err)
 			continue
 		}
@@ -2400,10 +2410,13 @@ func (s *knowledgeService) processQuestionGenerationForChunks(ctx context.Contex
 
 		generationRevision := chunk.ContentRevision
 		questions, gerr := s.generateQuestionsWithContext(
-			ctx, chatModel, enrich(chunk), prevContentAt(i), nextContentAt(i), knowledge.Title, questionCount,
+			types.WithEKOperation(ctx, payload.EKOperation, fmt.Sprintf("question-%d-%d", payload.BatchIndex, i)), chatModel, enrich(chunk), prevContentAt(i), nextContentAt(i), knowledge.Title, questionCount,
 			customInstructions)
 		if gerr != nil {
 			llmCallFailed++
+			if types.EKStandardEnabled() {
+				break
+			}
 			logger.Warnf(ctx, "Failed to generate questions for chunk %s: %v", chunk.ID, gerr)
 			continue
 		}
@@ -2550,6 +2563,9 @@ func (s *knowledgeService) generateQuestionsWithContext(ctx context.Context,
 func (s *knowledgeService) RegenerateChunkQuestions(
 	ctx context.Context, chunkID string,
 ) ([]types.GeneratedQuestion, error) {
+	if types.EKOperationFromContext(ctx) == nil {
+		ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "questions")
+	}
 	tenantID := types.MustTenantIDFromContext(ctx)
 	chunk, err := s.chunkRepo.GetChunkByID(ctx, tenantID, chunkID)
 	if err != nil {
@@ -2635,6 +2651,9 @@ func (s *knowledgeService) RegenerateChunkQuestions(
 func (s *knowledgeService) RegenerateKnowledgeSummary(
 	ctx context.Context, knowledgeID string,
 ) (*types.Knowledge, error) {
+	if types.EKOperationFromContext(ctx) == nil {
+		ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "summary")
+	}
 	tenantID := types.MustTenantIDFromContext(ctx)
 	knowledge, err := s.repo.GetKnowledgeByID(ctx, tenantID, knowledgeID)
 	if err != nil {
@@ -2687,7 +2706,7 @@ func (s *knowledgeService) RegenerateKnowledgeSummary(
 			}
 			return knowledge, generationErr
 		}
-		if summaryTaskWillRetry(ctx) {
+		if !types.EKStandardEnabled() && summaryTaskWillRetry(ctx) {
 			applyRetryableSummaryFailureState(knowledge, textChunks, true)
 			if updateErr := s.saveSummaryState(ctx, knowledge); updateErr != nil {
 				logger.Warnf(ctx, "Failed to mark summary refresh pending for retry: %v", updateErr)
@@ -2952,6 +2971,7 @@ func (s *knowledgeService) reparseKnowledge(
 
 		lang := types.LanguageFromContextOrDefault(ctx)
 		taskPayload := types.DocumentProcessPayload{
+			EKOperation:              types.NewEKOperation(ctx),
 			TenantID:                 tenantID,
 			KnowledgeID:              existing.ID,
 			KnowledgeBaseID:          existing.KnowledgeBaseID,
@@ -3006,6 +3026,7 @@ func (s *knowledgeService) reparseKnowledge(
 
 		lang := types.LanguageFromContextOrDefault(ctx)
 		taskPayload := types.DocumentProcessPayload{
+			EKOperation:              types.NewEKOperation(ctx),
 			TenantID:                 tenantID,
 			KnowledgeID:              existing.ID,
 			KnowledgeBaseID:          existing.KnowledgeBaseID,
@@ -3059,6 +3080,7 @@ func (s *knowledgeService) reparseKnowledge(
 
 		lang := types.LanguageFromContextOrDefault(ctx)
 		taskPayload := types.DocumentProcessPayload{
+			EKOperation:              types.NewEKOperation(ctx),
 			TenantID:                 tenantID,
 			KnowledgeID:              existing.ID,
 			KnowledgeBaseID:          existing.KnowledgeBaseID,
@@ -3528,6 +3550,7 @@ func (s *knowledgeService) ProcessManualUpdate(ctx context.Context, t *asynq.Tas
 		return nil
 	}
 
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "document")
 	ctx = logger.WithRequestID(ctx, payload.RequestId)
 	ctx = logger.WithField(ctx, "manual_process", payload.KnowledgeID)
 	ctx = types.WithExecutionTenant(ctx, payload.TenantID)
@@ -3643,6 +3666,7 @@ func (s *knowledgeService) ProcessDocument(ctx context.Context, t *asynq.Task) e
 		return nil
 	}
 
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "document")
 	ctx = logger.WithRequestID(ctx, payload.RequestId)
 	ctx = logger.WithField(ctx, "document_process", payload.KnowledgeID)
 	ctx = types.WithExecutionTenant(ctx, payload.TenantID)
@@ -4641,6 +4665,7 @@ func (s *knowledgeService) enqueueKnowledgePostProcessTask(
 		return nil
 	}
 	payload := types.KnowledgePostProcessPayload{
+		EKOperation:     types.EKOperationFromContext(ctx),
 		TenantID:        knowledge.TenantID,
 		KnowledgeID:     knowledge.ID,
 		KnowledgeBaseID: knowledge.KnowledgeBaseID,
@@ -4691,7 +4716,16 @@ func (s *knowledgeService) ProcessKnowledgeListReparse(ctx context.Context, t *a
 	ctx = context.WithValue(ctx, types.TenantInfoContextKey, tenant)
 
 	outcome, err := runKnowledgeListReparseSubmissions(ids, func(id string) error {
-		_, err := s.ReparseKnowledge(ctx, id, payload.ProcessConfig)
+		child := ctx
+		if types.EKStandardEnabled() {
+			if payload.EKOperation == nil {
+				return fmt.Errorf("re-submit legacy reparse task: %w", asynq.SkipRetry)
+			}
+			op := *payload.EKOperation
+			op.ID = op.ID + "." + id
+			child = types.WithEKOperation(ctx, &op, "bulk")
+		}
+		_, err := s.ReparseKnowledge(child, id, payload.ProcessConfig)
 		return err
 	})
 	logger.Infof(ctx, "Knowledge list reparse task finished: %d submitted, %d failed",

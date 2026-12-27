@@ -102,12 +102,12 @@ func TestEKFailures(t *testing.T) {
 			http.Error(w, "private response", status)
 		}))
 		t.Setenv("EK_GATEWAY_URL", server.URL)
-		_, e := request(ctx, "embeddings", "index", nil)
+		_, e := request(ctx, "embeddings", "query_embedding", 0, nil)
 		server.Close()
 		if !errors.Is(e, want) || PublicError(fmt.Errorf("nested: %w", e)) != want.Error() || calls != 1 {
 			t.Fatal(status, e, calls)
 		}
-		if _, e = request(ctx, "embeddings", "index", nil); !errors.Is(e, ErrUnavailable) {
+		if _, e = request(ctx, "embeddings", "query_embedding", 0, nil); !errors.Is(e, ErrUnavailable) {
 			t.Fatal(e)
 		}
 	}
@@ -117,5 +117,84 @@ func TestEKFailures(t *testing.T) {
 	t.Setenv("EK_GATEWAY_URL", "http://example.invalid")
 	if _, _, e := Connection(); !errors.Is(e, ErrCredentials) {
 		t.Fatal(e)
+	}
+}
+
+func TestEKDocumentRetry(t *testing.T) {
+	ctx := setup(t)
+	job := types.NewEKOperation(ctx)
+	// Serialize the same payload twice, as happens on queue redelivery.
+	raw, e := json.Marshal(types.DocumentProcessPayload{EKOperation: job})
+	if e != nil {
+		t.Fatal(e)
+	}
+	catalog, _ := Catalog(ctx)
+	vec, _ := Embedding(ctx, catalog[1].ID)
+	docs := make([]string, 34)
+	for i := range docs {
+		docs[i] = fmt.Sprintf("段落%d", i)
+	}
+	charged := map[string]bool{}
+	attempts := []string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-EK-Call")
+		attempts = append(attempts, id)
+		if r.Header.Get("X-EK-Actor") != "user-1" || r.Header.Get("X-EK-Operation") != job.ID {
+			t.Error("lost initiator or operation")
+		}
+		if charged[id] {
+			w.WriteHeader(409)
+			return
+		}
+		if r.Header.Get("X-EK-Purpose") == "document_summary" {
+			w.WriteHeader(402)
+			return
+		}
+		if r.Header.Get("X-EK-Purpose") != "index" {
+			t.Error("purpose")
+		}
+		if len(charged) > 0 {
+			w.WriteHeader(402)
+			return
+		}
+		var request struct {
+			Input []string `json:"input"`
+		}
+		if json.NewDecoder(r.Body).Decode(&request) != nil || len(request.Input) != 16 {
+			t.Error("batch")
+		}
+		charged[id] = true
+		data := []map[string]any{}
+		for i := range request.Input {
+			data = append(data, map[string]any{"index": i, "embedding": []float32{1, 2}})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"data": data})
+	}))
+	defer server.Close()
+	t.Setenv("EK_GATEWAY_URL", server.URL)
+	worker := context.WithValue(context.Background(), types.TenantIDContextKey, uint64(7))
+	for _, want := range []error{ErrInsufficient, ErrReplay} {
+		var payload types.DocumentProcessPayload
+		if e = json.Unmarshal(raw, &payload); e != nil {
+			t.Fatal(e)
+		}
+		out, e := vec.BatchEmbedWithPool(types.WithEKOperation(worker, payload.EKOperation, "document"), vec, docs)
+		if !errors.Is(e, want) || out != nil {
+			t.Fatal(out, e)
+		}
+	}
+	if len(attempts) != 3 || attempts[0] != attempts[2] || attempts[0] == attempts[1] || len(charged) != 1 {
+		t.Fatal(attempts)
+	}
+	model, _ := Chat(ctx, catalog[0].ID)
+	_, e = model.Chat(types.WithLLMCallMetadata(types.WithEKOperation(worker, job, "summary"), "document_summary", ""), []chat.Message{{Role: "user", Content: "摘要"}}, nil)
+	if !errors.Is(e, ErrInsufficient) || len(attempts) != 4 || len(charged) != 1 {
+		t.Fatal(e, attempts)
+	}
+	if _, e = vec.BatchEmbed(worker, docs); !errors.Is(e, ErrRestricted) {
+		t.Fatal("unidentified task billed")
+	}
+	if types.NewEKOperation(ctx).ID == job.ID {
+		t.Fatal("new operation was not distinguished")
 	}
 }

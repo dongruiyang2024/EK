@@ -542,6 +542,7 @@ func (s *KnowledgePostProcessService) enqueueAutoTagTask(
 		return false
 	}
 	taskPayload := types.KnowledgeAutoTagPayload{
+		EKOperation:     payload.EKOperation,
 		TenantID:        payload.TenantID,
 		KnowledgeBaseID: payload.KnowledgeBaseID,
 		KnowledgeID:     payload.KnowledgeID,
@@ -573,6 +574,7 @@ func (s *KnowledgePostProcessService) enqueueSummaryGenerationTask(ctx context.C
 	}
 
 	taskPayload := types.SummaryGenerationPayload{
+		EKOperation:     payload.EKOperation,
 		TenantID:        payload.TenantID,
 		KnowledgeBaseID: payload.KnowledgeBaseID,
 		KnowledgeID:     payload.KnowledgeID,
@@ -657,6 +659,7 @@ func (s *KnowledgePostProcessService) enqueueQuestionGenerationTasks(
 		}
 
 		taskPayload := types.QuestionGenerationPayload{
+			EKOperation:     payload.EKOperation,
 			TenantID:        payload.TenantID,
 			KnowledgeBaseID: payload.KnowledgeBaseID,
 			KnowledgeID:     payload.KnowledgeID,

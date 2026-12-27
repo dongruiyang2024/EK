@@ -297,6 +297,7 @@ func (h *KnowledgeHandler) enqueueKnowledgeListReparse(
 	ctx context.Context, tenantID uint64, kbID string, ids []string, processConfig *types.KnowledgeProcessOverrides,
 ) (string, error) {
 	payload := types.KnowledgeListReparsePayload{
+		EKOperation:     types.NewEKOperation(ctx),
 		KnowledgeBaseID: kbID,
 		TenantID:        tenantID,
 		KnowledgeIDs:    ids,
