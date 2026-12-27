@@ -9,7 +9,7 @@
 | EK 应用、前端、解析服务 | 源码 `3e1de4132e1612ea1cddf3ba2eee55015bba99b9`，数据库迁移至 129 |
 | 检索及数据库 | `paradedb/paradedb:v0.25.11-pg17`，同库保存向量和关键字索引 |
 | 任务队列 | `redis:7.0.15-alpine`，启用 AOF |
-| 中心模型网关 | `api-product` 0.2.7，`180977a8aee6106f7c1adcbdfaa6516042c77a2a`，迁移 `239_ek_companies.sql`、`240_ek_calls.sql` |
+| 中心模型网关 | `api-product` [`0.2.7-oneapi.a4b4889c15c5`](https://github.com/dongruiyang2024/api-product/commit/a4b4889c15c5eb4ec5814f56349c085e1a73fb88)，迁移 `239_ek_companies.sql`、`240_ek_calls.sql` |
 
 网关聊天分组只绑定原生 Chat Completions 的 OpenAI API Key 账号，禁止模型改写。使用探测已确认的原生路由，或在账号配置中强制直转。
 
