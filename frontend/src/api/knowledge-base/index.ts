@@ -31,6 +31,7 @@ export async function listKnowledgeBaseActivity(
 
 // 知识库管理 API（列表、创建、获取、更新、删除、复制）
 export function listKnowledgeBases(params?: {
+  include_qa?: boolean;
   agent_id?: string;
   agent_source_tenant_id?: string;
   /**
@@ -44,6 +45,7 @@ export function listKnowledgeBases(params?: {
   creator?: 'all' | 'mine' | 'others';
 }) {
   const query = new URLSearchParams();
+  if (params?.include_qa) query.set('include_qa', 'true');
   if (params?.agent_id) query.set('agent_id', params.agent_id);
   if (params?.agent_source_tenant_id) query.set('agent_source_tenant_id', params.agent_source_tenant_id);
   if (params?.creator && params.creator !== 'all') query.set('creator', params.creator);

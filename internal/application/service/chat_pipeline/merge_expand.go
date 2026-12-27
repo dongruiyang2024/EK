@@ -119,7 +119,7 @@ func (p *PluginMerge) expandShortContextWithNeighbors(
 		res := target.result
 		p.fetchChunksIfMissing(ctx, chunkMap, res.ID)
 		baseChunk := chunkMap[res.ID]
-		if baseChunk == nil || baseChunk.Content == "" || baseChunk.ChunkType != types.ChunkTypeText {
+		if baseChunk == nil || !sameSource(res, baseChunk) || baseChunk.Content == "" || baseChunk.ChunkType != types.ChunkTypeText {
 			continue
 		}
 
@@ -134,7 +134,7 @@ func (p *PluginMerge) expandShortContextWithNeighbors(
 		p.fetchChunksIfMissing(ctx, chunkMap, prevCursor, nextCursor)
 
 		if prevCursor != "" {
-			if prevChunk := chunkMap[prevCursor]; prevChunk != nil && prevChunk.KnowledgeID == baseChunk.KnowledgeID {
+			if prevChunk := chunkMap[prevCursor]; prevChunk != nil && prevChunk.KnowledgeID == baseChunk.KnowledgeID && sameSource(res, prevChunk) {
 				prevContent = prevChunk.Content
 				prevIDs = append(prevIDs, prevChunk.ID)
 				prevCursor = prevChunk.PreChunkID
@@ -144,7 +144,7 @@ func (p *PluginMerge) expandShortContextWithNeighbors(
 		}
 
 		if nextCursor != "" {
-			if nextChunk := chunkMap[nextCursor]; nextChunk != nil && nextChunk.KnowledgeID == baseChunk.KnowledgeID {
+			if nextChunk := chunkMap[nextCursor]; nextChunk != nil && nextChunk.KnowledgeID == baseChunk.KnowledgeID && sameSource(res, nextChunk) {
 				nextContent = nextChunk.Content
 				nextIDs = append(nextIDs, nextChunk.ID)
 				nextCursor = nextChunk.NextChunkID
@@ -170,7 +170,7 @@ func (p *PluginMerge) expandShortContextWithNeighbors(
 			if prevCursor != "" {
 				p.fetchChunksIfMissing(ctx, chunkMap, prevCursor)
 				if prevChunk := chunkMap[prevCursor]; prevChunk != nil &&
-					prevChunk.KnowledgeID == baseChunk.KnowledgeID {
+					prevChunk.KnowledgeID == baseChunk.KnowledgeID && sameSource(res, prevChunk) {
 					prevContent = searchutil.JoinChunkContent(prevChunk.Content, prevContent, "\n\n")
 					prevIDs = append([]string{prevChunk.ID}, prevIDs...)
 					prevCursor = prevChunk.PreChunkID
@@ -188,7 +188,7 @@ func (p *PluginMerge) expandShortContextWithNeighbors(
 			if nextCursor != "" {
 				p.fetchChunksIfMissing(ctx, chunkMap, nextCursor)
 				if nextChunk := chunkMap[nextCursor]; nextChunk != nil &&
-					nextChunk.KnowledgeID == baseChunk.KnowledgeID {
+					nextChunk.KnowledgeID == baseChunk.KnowledgeID && sameSource(res, nextChunk) {
 					nextContent = searchutil.JoinChunkContent(nextContent, nextChunk.Content, "\n\n")
 					nextIDs = append(nextIDs, nextChunk.ID)
 					nextCursor = nextChunk.NextChunkID

@@ -157,6 +157,9 @@ type MatchedImage struct {
 
 // SearchResult represents the search result
 type SearchResult struct {
+	// Restricted references are represented publicly by their sequence alone.
+	Restricted bool `json:"restricted,omitempty" gorm:"-"`
+	TextOnly   bool `json:"text_only,omitempty" gorm:"-"`
 	// CitationSources retains independently citeable bodies after context expansion.
 	CitationSources []*SearchResult `json:"-" gorm:"-"`
 	// ID

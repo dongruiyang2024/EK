@@ -1,3 +1,4 @@
+import { qaPickerRows, type QAChoice } from '@/utils/qaPicker'
 import { subscribeAssistantDataChange } from '@/utils/assistantDataChange'
 import { defineStore } from 'pinia'
 import { ref, computed, watch, onScopeDispose } from 'vue'
@@ -38,16 +39,20 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   const webSearchProviders = ref<WebSearchProviderEntity[]>([])
   const sandboxConfigs = ref<SandboxConfigRecord[]>([])
 
-  const validKnowledgeBases = computed(() => rawKnowledgeBases.value.filter(isKbModelReady))
+  const qaChoices = ref<QAChoice[]>()
+  const validKnowledgeBases = computed(() =>
+    qaPickerRows(rawKnowledgeBases.value, qaChoices.value).filter(kb => kb.askOnly || isKbModelReady(kb)),
+  )
   const chatModels = computed(() => allModels.value.filter((m) => m.type === 'KnowledgeQA'))
 
   const knowledgeBasesResource = createCachedResource(
     async () => {
-      const res: any = await listKnowledgeBases()
-      return res?.data && Array.isArray(res.data) ? (res.data as any[]) : []
+      const res: any = await listKnowledgeBases({ include_qa: true })
+      return { data: Array.isArray(res?.data) ? res.data : [], qa: res?.qa }
     },
-    (data) => {
+    ({ data, qa }) => {
       rawKnowledgeBases.value = data
+      qaChoices.value = qa
     },
   )
 
@@ -132,10 +137,11 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   const agentKbCache = createKeyedSnapshotCache(async (cacheKey: string) => {
     const [agentId, sourceTenantId] = cacheKey.split(':')
     const res: any = await listKnowledgeBases({
+      include_qa: true,
       agent_id: agentId,
       agent_source_tenant_id: sourceTenantId === 'current' ? undefined : sourceTenantId,
     })
-    return res?.data && Array.isArray(res.data) ? (res.data as any[]) : []
+    return qaPickerRows(Array.isArray(res?.data) ? res.data : [], res?.qa)
   })
   const kbDetailCache = createKeyedSnapshotCache(async (kbId: string) => {
     try {
@@ -281,6 +287,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
     if (keys.length === 0) {
       ;(Object.keys(resources) as ResourceKey[]).forEach((k) => resources[k].invalidate())
       rawKnowledgeBases.value = []
+      qaChoices.value = undefined
       agents.value = []
       disabledOwnAgentIds.value = []
       allModels.value = []
@@ -320,6 +327,7 @@ export const useChatResourcesStore = defineStore('chatResources', () => {
   return {
     rawKnowledgeBases,
     validKnowledgeBases,
+    qaChoices,
     agents,
     disabledOwnAgentIds,
     allModels,

@@ -2,6 +2,7 @@ package chatpipeline
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/Tencent/WeKnora/internal/logger"
@@ -34,8 +35,14 @@ func prepareMessagesWithModelContext(
 	knowledgeResults := make([]*types.SearchResult, 0, len(ordered))
 	knowledgeRows := make([]map[string]interface{}, 0, len(ordered))
 	webRows := make([]map[string]interface{}, 0)
+	var contextParts []string
 	for _, result := range ordered {
 		if result == nil {
+			continue
+		}
+		if result.Restricted {
+			// Number-only passages must never be registered as clickable citations.
+			contextParts = append(contextParts, fmt.Sprintf("来源 [%d]\n%s", result.Seq, result.Content))
 			continue
 		}
 		if isPipelineWebReference(result) {
@@ -58,8 +65,10 @@ func prepareMessagesWithModelContext(
 			"content":           getEnrichedPassageForChat(ctx, result),
 		})
 	}
+	if len(contextParts) > 0 {
+		messages[0].Content += "\n仅标有来源序号的资料用于概括回答。请用 [序号] 标注出处，不要大段照抄或提供文件信息。"
+	}
 	registry.RegisterSearchResults(knowledgeResults)
-	var contextParts []string
 	if len(knowledgeRows) > 0 {
 		data := map[string]interface{}{
 			"display_type": "search_results",

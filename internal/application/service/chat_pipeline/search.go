@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/searchutil"
@@ -120,7 +121,7 @@ func (p *PluginSearch) OnEvent(ctx context.Context,
 	}()
 
 	wg.Wait()
-	if kbSearchErr != nil && len(allResults) == 0 {
+	if kbSearchErr != nil && (len(allResults) == 0 || access.KBPolicyPreviewEnabled()) {
 		pipelineError(ctx, "Search", "kb_search_failed", map[string]interface{}{
 			"error": kbSearchErr.Error(),
 		})
@@ -139,7 +140,10 @@ func (p *PluginSearch) OnEvent(ctx context.Context,
 
 	// If recall is low, attempt query expansion with keyword-focused search
 	if chatManage.EnableQueryExpansion && len(chatManage.SearchResult) < max(1, chatManage.EmbeddingTopK) {
-		expResults := p.runQueryExpansion(ctx, chatManage)
+		expResults, err := p.runQueryExpansion(ctx, chatManage)
+		if err != nil {
+			return ErrSearch.WithError(err)
+		}
 		if len(expResults) > 0 {
 			chatManage.SearchResult = append(chatManage.SearchResult, expResults...)
 		}
@@ -392,6 +396,9 @@ func (p *PluginSearch) searchByTargets(
 			}
 		}
 	} else {
+		if access.KBPolicyPreviewEnabled() {
+			return nil, err
+		}
 		pipelineWarn(ctx, "Search", "batch_kb_fetch_error", map[string]interface{}{
 			"error": err.Error(),
 		})

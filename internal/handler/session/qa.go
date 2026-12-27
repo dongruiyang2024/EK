@@ -445,6 +445,9 @@ func (h *Handler) parseQARequest(c *gin.Context, logPrefix string) (*qaRequestCo
 		return nil, nil, errors.NewBadRequestError(err.Error())
 	}
 	tagScopes := mergeTagScopesFromRequestIDs(mentionScopes, requestTagIDs, secutils.SanitizeForLogArray(kbIDs))
+	if _, err := access.SelectQABases(ctx, kbIDs, tagScopes, true, customAgent != nil && customAgent.IsAgentMode()); err != nil {
+		return nil, nil, err
+	}
 	tagIDs := dedupRequestStrings(append(request.TagIDs, mentionedIDsByType(request.MentionedItems, "tag")...))
 	mcpServiceIDs := dedupRequestStrings(append(request.MCPServiceIDs, mentionedIDsByType(request.MentionedItems, "mcp")...))
 	skillNames := dedupRequestStrings(append(request.SkillNames, mentionedIDsByType(request.MentionedItems, "skill")...))
@@ -1543,11 +1546,18 @@ func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle
 				logger.Infof(streamCtx.asyncCtx, "QA cancelled by user stop for session: %s", sessionID)
 			} else {
 				logger.ErrorWithFields(streamCtx.asyncCtx, serviceErr, nil)
+				message := serviceErr.Error()
+				if mode == qaModeNormal && access.KBPolicyPreviewEnabled() {
+					message = "回答生成失败，请稍后再试"
+					if appErr, ok := errors.IsAppError(serviceErr); ok && appErr.HTTPCode == http.StatusForbidden {
+						message = appErr.Message
+					}
+				}
 				streamCtx.eventBus.Emit(streamCtx.asyncCtx, event.Event{
 					Type:      event.EventError,
 					SessionID: sessionID,
 					Data: event.ErrorData{
-						Error:     serviceErr.Error(),
+						Error:     message,
 						Stage:     stageName,
 						SessionID: sessionID,
 					},

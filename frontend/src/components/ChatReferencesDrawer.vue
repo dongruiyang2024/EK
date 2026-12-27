@@ -97,7 +97,8 @@
                 @keydown.enter="item.kind === 'document' && hasMoreContent(item) ? toggleDocumentSnippet(item) : undefined"
                 @keydown.space.prevent="item.kind === 'document' && hasMoreContent(item) ? toggleDocumentSnippet(item) : undefined"
               >
-                <template v-if="item.kind === 'document'">
+                <span v-if="item.restricted" class="reference-item__title">{{ item.title }}</span>
+                <template v-else-if="item.kind === 'document'">
                   <div class="reference-item__document">
                     <ArtifactFileIcon :file-name="item.fileName || item.title" />
                     <div class="reference-item__document-main">
@@ -278,6 +279,8 @@ function openItemSource(item: ReferenceListItem) {
     knowledgeBaseId: item.knowledgeBaseId,
     title: item.title,
     fileName: item.fileName,
+    textOnly: item.textOnly,
+    content: item.textOnly ? item.content : undefined,
   })
 }
 

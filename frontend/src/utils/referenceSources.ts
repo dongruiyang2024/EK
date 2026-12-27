@@ -3,6 +3,9 @@ import type { SourceLocator } from './sourceLocator'
 export type ReferenceItemKind = 'web' | 'document' | 'tool'
 
 export type KnowledgeReferenceLike = {
+  text_only?: boolean
+  restricted?: boolean
+  seq?: number
   id?: string
   chunk_ids?: string[]
   knowledge_id?: string
@@ -22,6 +25,8 @@ export type KnowledgeReferenceLike = {
 }
 
 export type ReferenceListItem = {
+  textOnly?: boolean
+  restricted?: boolean
   key: string
   kind: ReferenceItemKind
   index: number
@@ -170,6 +175,10 @@ function buildWebItem(item: KnowledgeReferenceLike, index: number): ReferenceLis
 }
 
 function buildDocumentItem(item: KnowledgeReferenceLike, index: number): ReferenceListItem {
+  if (item.restricted) {
+    const seq = item.seq || index
+    return { key: `restricted:${seq}`, kind: 'document', index: seq, title: `[${seq}]`, restricted: true }
+  }
   const chunkId = item.id !== item.knowledge_id ? item.id : item.chunk_ids?.[0]
   const title = item.knowledge_title || item.knowledge_filename || item.knowledge_id || 'Document'
   const documentKey =
@@ -178,6 +187,7 @@ function buildDocumentItem(item: KnowledgeReferenceLike, index: number): Referen
     chunkId || `doc-${index}`
   return {
     key: `doc:${documentKey}`,
+    ...(item.text_only && { textOnly: true }),
     kind: 'document',
     fileName: item.knowledge_filename,
     index,
@@ -292,6 +302,10 @@ export function buildReferenceSections(
   let toolIndex = 0
 
   for (const item of list) {
+    if (item.restricted) {
+      documentReferences.push({ restricted: true, seq: item.seq })
+      continue
+    }
     if (isWebReference(item)) {
       webReferences.push(item)
       continue
@@ -343,6 +357,7 @@ export type ReferenceHighlightTarget = {
 
 /** A cited chunk to show inside its original document. */
 export type ReferenceSourceTarget = {
+  textOnly?: boolean
   /** Absent when opening a document card without a cited passage. */
   chunkId?: string
   knowledgeId: string
@@ -380,13 +395,14 @@ export function resolveReferenceSource(
   return {
     chunkId,
     knowledgeId: ref.knowledge_id,
+    ...(ref.text_only && { textOnly: true }),
     knowledgeBaseId: ref.knowledge_base_id || target?.knowledgeBaseId,
     title: ref.knowledge_title,
     fileName: ref.knowledge_filename,
     knowledgeSource: ref.knowledge_source,
     chunkType: ref.chunk_type,
     // A grouped match belongs to another chunk of the same document.
-    content: exact ? exact.content : undefined,
+    content: ref.text_only ? ref.content : exact?.content,
     locators: exact ? exact.source_locators : undefined,
     anchorText: target?.anchorText,
   }

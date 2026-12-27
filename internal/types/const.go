@@ -11,6 +11,7 @@ const (
 	// KBGrantsContextKey carries immutable operation grants.
 	KBGrantsContextKey         ContextKey = "ResourceKBGrants"
 	DocumentPoliciesContextKey ContextKey = "DocumentPolicies"
+	KBQAScopeContextKey        ContextKey = "KBQAScope"
 	// KBTransferContextKey carries one admitted resource pair.
 	KBTransferContextKey ContextKey = "ResourceKBTransfer"
 	// SharedAgentGrantContextKey carries an authorized agent read scope.

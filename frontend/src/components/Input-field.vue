@@ -577,7 +577,9 @@ const selectedMCPServiceIds = computed(() => settingsStore.settings.selectedMCPS
 const selectedSkillNames = computed(() => settingsStore.settings.selectedSkills || []);
 
 // 已就绪的知识库（来自空间级缓存）
-const knowledgeBases = computed(() => chatResources.validKnowledgeBases);
+const knowledgeBases = computed(() => agentMode.value === 'smart-reasoning'
+  ? chatResources.validKnowledgeBases.filter(kb => !kb.askOnly)
+  : chatResources.validKnowledgeBases);
 const fileList = ref<Array<{ id: string; name: string }>>([]);
 
 // 选中的知识库：包含自己的 + 组织共享的 + 共享智能体下的（用于展示已选列表与 org 角标）
@@ -1344,6 +1346,7 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
         const orgLabel = sharedAgentOrgName.value || '';
         // 保留 capabilities / indexing_strategy，后面过滤时要用
         availableKbs = list.map((kb: any) => ({
+          askOnly: kb.askOnly,
           id: kb.id,
           name: kb.name,
           type: kb.type || 'document',
@@ -1408,20 +1411,24 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
         } else if (kbMode === 'all') {
           // 'all' 的语义是"全部兼容的 KB"——按工具派生的能力集合过滤，
           // 避免 wiki-qa 选"全部"后 @ 出来一堆 wiki 工具跑不动的 KB。
-          availableKbs = availableKbs.filter((kb: any) => isKbCompatibleWithAgent(kb));
+          availableKbs = availableKbs.filter((kb: any) => kb.askOnly || isKbCompatibleWithAgent(kb));
         }
       }
     }
 
-    // 非智能体场景不限制文件过滤；智能体场景按当前 availableKbs 的 ID 集合过滤文件
-    mentionAllowedKbIds.value = hasAgentConfig.value
-      ? new Set(availableKbs.map((kb: any) => String(kb.id)))
+    if (agentMode.value === 'smart-reasoning') {
+      availableKbs = availableKbs.filter(kb => !kb.askOnly);
+    }
+    const tagSources = availableKbs.filter(kb => !kb.askOnly);
+    mentionAllowedKbIds.value = hasAgentConfig.value || chatResources.qaChoices !== undefined
+      ? new Set(tagSources.map((kb: any) => String(kb.id)))
       : null;
 
     const kbs = availableKbs.filter((kb: any) =>
       !q || (kb.name && kb.name.toLowerCase().includes(q.toLowerCase()))
     );
     kbItems = await Promise.all(kbs.map(async (kb: any) => {
+      if (kb.askOnly) return { id: kb.id, name: kb.name, type: 'kb' as const };
       const kbType = kb.type || 'document';
       let count = kbType === 'faq' ? Number(kb.chunk_count || 0) : Number(kb.knowledge_count || 0);
       if (!count) {
@@ -1444,7 +1451,6 @@ const loadMentionItems = async (q: string, resetIndex = true, append = false) =>
     nextGroupCounts.kb = kbItems.length;
 
     const tagKeyword = q.trim();
-    const tagSources = availableKbs;
     try {
       const tagResults = await Promise.all(tagSources.map(async (kb: any) => {
         const res: any = await listKnowledgeTags(kb.id, { page: 1, page_size: 20, keyword: tagKeyword || undefined });

@@ -19,6 +19,7 @@
                         ${getWebSearchDisplayText(item)}` }} </a>
             </div>
 
+            <span v-for="item in restrictedRefs" :key="'seq-' + item.seq">[{{ item.seq }}] </span>
             <!-- Knowledge references grouped by document -->
             <div v-for="(group, gIdx) in groupedKnowledgeRefs" :key="'grp-' + gIdx" class="doc-group">
                 <div class="doc-group-header" @click="toggleGroup(group.key)">
@@ -115,9 +116,11 @@ const webSearchRefs = computed(() => {
     return props.session.knowledge_references.filter(item => item.chunk_type === 'web_search');
 });
 
+const restrictedRefs = computed(() => (props.session?.knowledge_references || []).filter(item => item.restricted));
+
 const knowledgeRefs = computed(() => {
     if (!props.session?.knowledge_references) return [];
-    return props.session.knowledge_references.filter(item => item.chunk_type !== 'web_search');
+    return props.session.knowledge_references.filter(item => !item.restricted && item.chunk_type !== 'web_search');
 });
 
 const groupedKnowledgeRefs = computed(() => {

@@ -346,6 +346,26 @@ type StreamResponse struct {
 // References references
 type References []*SearchResult
 
+// Keep the SSE and stored message formats identical. A numbered reference
+// must not carry empty document fields that clients turn into file links.
+func (c References) MarshalJSON() ([]byte, error) {
+	if c == nil {
+		return []byte("null"), nil
+	}
+	rows := make([]any, len(c))
+	for i, hit := range c {
+		if hit != nil && hit.Restricted {
+			rows[i] = struct {
+				Restricted bool `json:"restricted"`
+				Seq        int  `json:"seq"`
+			}{true, hit.Seq}
+		} else {
+			rows[i] = hit
+		}
+	}
+	return json.Marshal(rows)
+}
+
 // Value implements the driver.Valuer interface, used to convert References to database values
 func (c References) Value() (driver.Value, error) {
 	return json.Marshal(c)

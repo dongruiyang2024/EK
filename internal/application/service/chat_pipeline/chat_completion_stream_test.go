@@ -282,3 +282,24 @@ func TestStreamReportsIncompleteAsError(t *testing.T) {
 		require.False(t, answer.Done, "a cut-off stream must not close the answer as complete")
 	}
 }
+
+func TestKBPolicyQAStreamSuppressesRestrictedReasoning(t *testing.T) {
+	bus := &syncEventBus{}
+	model := &openStreamChat{closeStream: true, chunks: []types.StreamResponse{
+		{ResponseType: types.ResponseTypeThinking, Content: "internal.pdf"},
+		{ResponseType: types.ResponseTypeAnswer, Content: "7 天 [1]", Done: true},
+	}}
+	cm := &types.ChatManage{}
+	cm.UserContent = "返修期限是多久？"
+	cm.EventBus = bus
+	cm.MergeResult = []*types.SearchResult{{ID: "source-1", Seq: 1, Restricted: true, Content: "7 天"}}
+	plugin := &PluginChatCompletionStream{modelService: &stubModelService{model: model}}
+	require.Nil(t, plugin.OnEvent(context.Background(), types.CHAT_COMPLETION_STREAM, cm, func() *PluginError { return nil }))
+	require.Eventually(t, func() bool { return len(bus.finalAnswerContents()) > 0 }, 2*time.Second, 5*time.Millisecond)
+	require.Equal(t, []string{"7 天 [1]"}, bus.finalAnswerContents())
+	bus.mu.Lock()
+	defer bus.mu.Unlock()
+	for _, evt := range bus.events {
+		require.NotEqual(t, types.EventType(event.EventAgentThought), evt.Type)
+	}
+}

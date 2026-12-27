@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 )
@@ -42,17 +43,23 @@ func (s *knowledgeBaseService) fetchKnowledgeDataWithShared(ctx context.Context,
 	}
 	permissions := kbReadPermissions(ctx, s.kbShareService)
 	knowledgeMap := make(map[string]*types.Knowledge, len(rows))
-	appendAllowed := func(k *types.Knowledge) {
+	appendAllowed := func(k *types.Knowledge) error {
 		if k == nil {
-			return
+			return nil
 		}
-		allowed, err := permissions.Check(k.KnowledgeBaseID, k.TenantID, types.OrgRoleViewer)
+		allowed, err := permissions.CheckSearch(k.KnowledgeBaseID, k.TenantID)
+		if err != nil && access.KBPolicyPreviewEnabled() {
+			return err
+		}
 		if err == nil && allowed {
 			knowledgeMap[k.ID] = k
 		}
+		return nil
 	}
 	for _, k := range rows {
-		appendAllowed(k)
+		if err := appendAllowed(k); err != nil {
+			return nil, err
+		}
 	}
 	// Knowledge of org-shared KBs lives in the sharing workspace. Fetch all
 	// of it in one query; it used to be one query per ID, serially.
@@ -65,7 +72,9 @@ func (s *knowledgeBaseService) fetchKnowledgeDataWithShared(ctx context.Context,
 		return nil, err
 	}
 	for _, k := range crossRows {
-		appendAllowed(k)
+		if err := appendAllowed(k); err != nil {
+			return nil, err
+		}
 	}
 	return knowledgeMap, nil
 }
@@ -82,18 +91,24 @@ func (s *knowledgeBaseService) listChunksByIDWithShared(ctx context.Context,
 	permissions := kbReadPermissions(ctx, s.kbShareService)
 	chunks := make([]*types.Chunk, 0, len(rows))
 	foundSet := make(map[string]bool)
-	appendAllowed := func(c *types.Chunk) {
+	appendAllowed := func(c *types.Chunk) error {
 		if c == nil || foundSet[c.ID] {
-			return
+			return nil
 		}
-		allowed, err := permissions.Check(c.KnowledgeBaseID, c.TenantID, types.OrgRoleViewer)
+		allowed, err := permissions.CheckSearch(c.KnowledgeBaseID, c.TenantID)
+		if err != nil && access.KBPolicyPreviewEnabled() {
+			return err
+		}
 		if err == nil && allowed {
 			chunks = append(chunks, c)
 			foundSet[c.ID] = true
 		}
+		return nil
 	}
 	for _, c := range rows {
-		appendAllowed(c)
+		if err := appendAllowed(c); err != nil {
+			return nil, err
+		}
 		if c != nil {
 			foundSet[c.ID] = true
 		}
@@ -108,7 +123,9 @@ func (s *knowledgeBaseService) listChunksByIDWithShared(ctx context.Context,
 		return nil, err
 	}
 	for _, c := range crossChunks {
-		appendAllowed(c)
+		if err := appendAllowed(c); err != nil {
+			return nil, err
+		}
 	}
 	return chunks, nil
 }

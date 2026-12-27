@@ -6,6 +6,7 @@ import (
 	"html"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/reranking"
 	"github.com/Tencent/WeKnora/internal/searchutil"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -254,6 +255,10 @@ func (p *PluginIntoChatMessage) attachContextImages(
 // to the user message so that subsequent conversation turns can see the full
 // retrieval context in history.
 func (p *PluginIntoChatMessage) persistRenderedContent(ctx context.Context, chatManage *types.ChatManage) {
+	if access.KBPolicyPreviewEnabled() {
+		// Rendered prompts contain retrieved passages without replayable grants.
+		return
+	}
 	if chatManage.UserMessageID == "" || chatManage.UserContent == "" {
 		pipelineInfo(ctx, "IntoChatMessage", "persist_rendered_content_skip", map[string]interface{}{
 			"session_id":       chatManage.SessionID,

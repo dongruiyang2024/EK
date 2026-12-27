@@ -85,3 +85,21 @@ func TestExpandShortContextKeepsSourceCoordinates(t *testing.T) {
 		}
 	}
 }
+
+func TestKBPolicyQAMergeRejectsForeignContext(t *testing.T) {
+	t.Setenv("EK_KB_PERMISSIONS_PREVIEW", "true")
+	repo := &expandChunkRepo{chunks: map[string]*types.Chunk{
+		"child":    {ID: "child", KnowledgeBaseID: "allowed", KnowledgeID: "doc", ChunkType: types.ChunkTypeText, Content: "current", NextChunkID: "neighbor"},
+		"neighbor": {ID: "neighbor", KnowledgeBaseID: "other", KnowledgeID: "doc", ChunkType: types.ChunkTypeText, Content: "SECRET"},
+		"parent":   {ID: "parent", KnowledgeBaseID: "other", KnowledgeID: "doc", ChunkType: types.ChunkTypeParentText, Content: "SECRET"},
+	}}
+	p := &PluginMerge{chunkRepo: repo}
+	cm := &types.ChatManage{}
+	input := []*types.SearchResult{{ID: "child", KnowledgeBaseID: "allowed", KnowledgeID: "doc", ParentChunkID: "parent", ChunkType: string(types.ChunkTypeText), Content: "current"}}
+	ctx := context.Background()
+	got := p.resolveParentChunks(ctx, cm, input)
+	got = p.expandShortContextWithNeighbors(ctx, got)
+	if len(got) != 1 || got[0].Content != "current" {
+		t.Fatalf("unexpected context: %+v", got)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
@@ -19,7 +20,7 @@ import (
 // sit next to the original query's, and the vector half of each search
 // re-embedded the variant and repeated the main search. Expansion therefore
 // searches keywords only, and does nothing when keyword matching is off.
-func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.ChatManage) []*types.SearchResult {
+func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.ChatManage) ([]*types.SearchResult, error) {
 	pipelineInfo(ctx, "Search", "recall_low", map[string]interface{}{
 		"current":   len(chatManage.SearchResult),
 		"threshold": chatManage.EmbeddingTopK,
@@ -28,11 +29,11 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 		pipelineInfo(ctx, "Search", "expansion_skip", map[string]interface{}{
 			"reason": "keyword_match_disabled",
 		})
-		return nil
+		return nil, nil
 	}
 	expansions := p.expandQueries(ctx, chatManage)
 	if len(expansions) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	pipelineInfo(ctx, "Search", "expansion_start", map[string]interface{}{
@@ -58,6 +59,7 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 		"jobs": jobs,
 		"cap":  capSem,
 	})
+	var searchErr error
 	for _, q := range expansions {
 		for _, target := range chatManage.SearchTargets {
 			if target == nil || target.KnowledgeBaseID == "" {
@@ -88,6 +90,11 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 				}
 				res, err := p.knowledgeBaseService.HybridSearch(ctx, t.KnowledgeBaseID, paramsExp)
 				if err != nil {
+					if access.KBPolicyPreviewEnabled() {
+						muExp.Lock()
+						searchErr = err
+						muExp.Unlock()
+					}
 					pipelineWarn(ctx, "Search", "expansion_error", map[string]interface{}{
 						"kb_id": t.KnowledgeBaseID,
 						"error": err.Error(),
@@ -95,8 +102,10 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 					return
 				}
 				if len(res) > 0 {
-					for _, r := range res {
-						r.KnowledgeBaseID = t.KnowledgeBaseID
+					if !access.KBPolicyPreviewEnabled() {
+						for _, r := range res {
+							r.KnowledgeBaseID = t.KnowledgeBaseID
+						}
 					}
 					pipelineInfo(ctx, "Search", "expansion_hits", map[string]interface{}{
 						"kb_id": t.KnowledgeBaseID,
@@ -117,7 +126,7 @@ func (p *PluginSearch) runQueryExpansion(ctx context.Context, chatManage *types.
 			"added": len(expResults),
 		})
 	}
-	return expResults
+	return expResults, searchErr
 }
 
 // expandQueries generates query variants locally without LLM to improve keyword recall.

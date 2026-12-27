@@ -46,6 +46,10 @@
       @located="onLocated"
     />
 
+    <div v-else-if="mode === 'text'" class="reference-source__text">
+      <p class="reference-source__quote">{{ target.content }}</p>
+    </div>
+
     <div v-else-if="mode === 'web'" class="reference-source__web">
       <p class="reference-source__quote">{{ webQuote }}</p>
       <t-button theme="primary" variant="outline" size="small" @click="openWebSource">
@@ -94,7 +98,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const router = useRouter()
 
-type Mode = 'loading' | 'file' | 'web' | 'none'
+type Mode = 'loading' | 'file' | 'web' | 'text' | 'none'
 type Status = 'idle' | 'locating' | 'found' | 'page' | 'block' | 'ambiguous' | 'stale' | 'missing' | 'partial'
 
 const mode = ref<Mode>('loading')
@@ -291,6 +295,13 @@ async function load() {
   status.value = 'idle'
   locatedPage.value = 0
   locate.value = null
+  if (props.target.textOnly) {
+    shownKnowledgeId = props.target.knowledgeId
+    meta.fileName = props.target.fileName || ''
+    meta.title = props.target.title || ''
+    mode.value = 'text'
+    return
+  }
   // Another citation in the open file: keep the preview mounted and only
   // move the highlight, instead of downloading and rendering the file again.
   const sameFile = mode.value === 'file' && shownKnowledgeId === props.target.knowledgeId
@@ -335,7 +346,7 @@ function openWebSource() {
 }
 
 watch(
-  () => [props.target.chunkId, props.target.knowledgeId, props.target.anchorText],
+  () => [props.target.chunkId, props.target.knowledgeId, props.target.anchorText, props.target.textOnly],
   () => void load(),
   { immediate: true },
 )
@@ -414,6 +425,11 @@ watch(
 .reference-source__preview {
   flex: 1;
   min-height: 0;
+}
+
+.reference-source__text {
+  overflow-y: auto;
+  padding: 16px 12px;
 }
 
 .reference-source__web {

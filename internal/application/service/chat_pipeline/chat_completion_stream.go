@@ -89,6 +89,13 @@ func (p *PluginChatCompletionStream) OnEvent(ctx context.Context,
 		return ErrModelCall.WithError(errors.New("EventBus is required for streaming"))
 	}
 	eventBus := chatManage.EventBus
+	hideReasoning := false
+	for _, ref := range chatManage.MergeResult {
+		if ref != nil && ref.Restricted {
+			hideReasoning = true
+			break
+		}
+	}
 
 	pipelineInfo(ctx, "Stream", "eventbus_ready", map[string]interface{}{
 		"session_id": chatManage.SessionID,
@@ -202,6 +209,9 @@ func (p *PluginChatCompletionStream) OnEvent(ctx context.Context,
 					response.Content = types.StreamEndedEarlyError
 				}
 				if response.ResponseType == types.ResponseTypeError {
+					if hideReasoning {
+						response.Content = "回答生成失败，请稍后再试"
+					}
 					pipelineError(ctx, "Stream", "stream_error", map[string]interface{}{
 						"session_id": chatManage.SessionID,
 						"error":      response.Content,
@@ -220,6 +230,9 @@ func (p *PluginChatCompletionStream) OnEvent(ctx context.Context,
 				}
 
 				if response.ResponseType == types.ResponseTypeThinking {
+					if hideReasoning {
+						continue
+					}
 					response.Content = thinkingDecoder.Feed(response.Content)
 					if response.Done {
 						response.Content += thinkingDecoder.Flush()

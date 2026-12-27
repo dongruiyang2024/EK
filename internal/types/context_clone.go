@@ -29,6 +29,7 @@ var contextCloneAcrossDetach = map[ContextKey]bool{
 	CallerContextKey:           true,
 	KBGrantsContextKey:         true,
 	DocumentPoliciesContextKey: true,
+	KBQAScopeContextKey:        true,
 	KBTransferContextKey:       true,
 	SharedAgentGrantContextKey: true,
 	TenantInfoContextKey:       true,

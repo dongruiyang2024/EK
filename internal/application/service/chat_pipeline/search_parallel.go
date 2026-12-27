@@ -3,6 +3,7 @@ package chatpipeline
 import (
 	"context"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -151,6 +152,9 @@ func (p *PluginSearchParallel) OnEvent(ctx context.Context,
 	}
 
 	errs := RunParallel(tasks...)
+	if err := errs["chunk_search"]; err != nil && access.KBPolicyPreviewEnabled() {
+		return err
+	}
 
 	// Merge results from both searches
 	chatManage.SearchResult = append(chunkCM.SearchResult, entityCM.SearchResult...)

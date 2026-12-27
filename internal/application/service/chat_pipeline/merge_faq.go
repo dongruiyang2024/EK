@@ -73,7 +73,7 @@ func (p *PluginMerge) populateFAQAnswers(
 			continue
 		}
 		for _, r := range chunkResultMap[chunk.ID] {
-			if r == nil {
+			if r == nil || !sameSource(r, chunk) {
 				continue
 			}
 			r.Content = content

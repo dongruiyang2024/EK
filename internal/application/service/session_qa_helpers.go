@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/models/api"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -80,7 +81,8 @@ func (s *sessionService) resolveKnowledgeBases(
 	if err != nil {
 		return nil, nil, err
 	}
-	return kbIDs, knowledgeIDs, nil
+	kbIDs, err = access.SelectQABases(ctx, kbIDs, req.TagScopes, hasExplicitMention, customAgent != nil && customAgent.IsAgentMode())
+	return kbIDs, knowledgeIDs, err
 }
 
 // questionOriginAnchor returns the knowledge base a picked suggested question

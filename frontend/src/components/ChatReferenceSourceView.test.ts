@@ -119,3 +119,11 @@ test('uploaded files keep their original preview format', async t => {
   const f = await fixture({ details: { type: 'file', source: 'upload', file_type: 'pdf', file_name: 'Report.pdf' }, target: { ...target, knowledgeSource: 'upload' } }); t.after(f.dispose)
   assert.equal(f.preview().fileType, 'pdf')
 })
+
+test('text-only references do not request file metadata, chunks or a preview', async t => {
+  const f = await fixture({ target: { ...target, textOnly: true, fileName: 'policy.pdf' } })
+  t.after(f.dispose)
+  assert.deepEqual(f.requests, [])
+  assert.equal(f.mounts(), 0)
+  assert.deepEqual(f.events, [])
+})

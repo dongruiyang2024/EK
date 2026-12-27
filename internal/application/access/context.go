@@ -77,17 +77,21 @@ func NewKBPermissions(ctx context.Context, shares KBShareLookup) *KBPermissions 
 
 // Check combines caller ownership, exact grants and organization sharing.
 func (p *KBPermissions) Check(kbID string, ownerTenantID uint64, required types.OrgMemberRole) (bool, error) {
-	if kbID == "" || ownerTenantID == 0 || !required.IsValid() {
-		return false, nil
-	}
-	if err := types.AuthorizeTenantAPIKeyKnowledgeBases(p.ctx, kbID); err != nil {
-		return false, err
-	}
 	right := Read
 	if required == types.OrgRoleEditor {
 		right = Edit
 	} else if required == types.OrgRoleAdmin {
 		right = Manage
+	}
+	return p.check(kbID, ownerTenantID, required, right)
+}
+
+func (p *KBPermissions) check(kbID string, ownerTenantID uint64, required types.OrgMemberRole, right KBRight) (bool, error) {
+	if kbID == "" || ownerTenantID == 0 || !required.IsValid() {
+		return false, nil
+	}
+	if err := types.AuthorizeTenantAPIKeyKnowledgeBases(p.ctx, kbID); err != nil {
+		return false, err
 	}
 	if _, err := CheckDocumentRight(p.ctx, kbID, right); err != nil {
 		if err == ErrForbidden {

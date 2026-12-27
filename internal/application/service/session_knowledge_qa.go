@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Tencent/WeKnora/internal/agent/tools"
+	"github.com/Tencent/WeKnora/internal/application/access"
 	chatpipeline "github.com/Tencent/WeKnora/internal/application/service/chat_pipeline"
 	"github.com/Tencent/WeKnora/internal/common"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
@@ -107,7 +108,15 @@ func (s *sessionService) KnowledgeQA(
 	retrievalTenantID := s.resolveRetrievalTenantID(ctx, req)
 
 	// Build unified search targets (computed once, used throughout pipeline)
-	searchTargets, err := s.buildSearchTargets(ctx, retrievalTenantID, knowledgeBaseIDs, knowledgeIDs, req.TagScopes)
+	targetCtx := ctx
+	if access.KBPolicyPreviewEnabled() {
+		ids := append([]string(nil), knowledgeBaseIDs...)
+		for _, tag := range req.TagScopes {
+			ids = append(ids, tag.KnowledgeBaseID)
+		}
+		targetCtx = access.WithQASearch(ctx, ids)
+	}
+	searchTargets, err := s.buildSearchTargets(targetCtx, retrievalTenantID, knowledgeBaseIDs, knowledgeIDs, req.TagScopes)
 	if err != nil {
 		return fmt.Errorf("build search targets: %w", err)
 	}
@@ -181,6 +190,15 @@ func (s *sessionService) KnowledgeQA(
 	// plugin reads.
 	if req.CustomAgent != nil {
 		ctx = types.ApplyAgentMemoryPreference(ctx, req.CustomAgent.Config.MemoryEnabled)
+	}
+
+	// Historical answers do not yet carry verifiable source permissions.
+	if access.KBPolicyPreviewEnabled() {
+		ctx = types.WithMemoryDisabled(ctx)
+		chatManage.MaxRounds = 0
+		chatManage.HistoryLoaded = true
+		chatManage.DataAnalysisEnabled = false
+		chatManage.FallbackStrategy = types.FallbackStrategyFixed
 	}
 
 	// Determine pipeline based on the effective knowledge retrieval scope and
@@ -277,6 +295,9 @@ func (s *sessionService) selectChatModelID(
 		tenantID := types.MustTenantIDFromContext(ctx)
 		knowledgeList, err := s.knowledgeService.GetKnowledgeBatchWithSharedAccess(ctx, tenantID, knowledgeIDs)
 		if err != nil {
+			if access.KBPolicyPreviewEnabled() {
+				return "", err
+			}
 			logger.Warnf(ctx, "Failed to get knowledge batch for model selection: %v", err)
 		} else {
 			// Collect unique KB IDs from knowledge items
@@ -490,6 +511,9 @@ func (s *sessionService) buildSearchTargets(
 	if len(kbIDsToFetch) > 0 {
 		kbs, kbFetchErr := s.knowledgeBaseService.GetKnowledgeBasesByIDsOnly(ctx, kbIDsToFetch)
 		if kbFetchErr != nil {
+			if access.KBPolicyPreviewEnabled() {
+				return nil, kbFetchErr
+			}
 			logger.Warnf(ctx, "Failed to fetch knowledge bases for search targets: %v", kbFetchErr)
 		}
 		for _, kb := range kbs {
@@ -498,25 +522,31 @@ func (s *sessionService) buildSearchTargets(
 			}
 		}
 	}
-	resolveKBTenant := func(kbID string) uint64 {
-		if kbTenantMap[kbID] != 0 {
-			return kbTenantMap[kbID]
-		}
-		kb := kbByID[kbID]
-		kbTenantMap[kbID] = caller.TenantID
-		if kb != nil {
-			kbTenantMap[kbID] = 0
-			if allowed, err := permissions.Check(kbID, kb.TenantID, types.OrgRoleViewer); err == nil && allowed {
-				kbTenantMap[kbID] = kb.TenantID
+	strict := access.KBPolicyPreviewEnabled()
+	for _, id := range kbIDsToFetch {
+		kb := kbByID[id]
+		if kb == nil {
+			if strict {
+				return nil, apperrors.NewForbiddenError("无法访问所选知识库")
 			}
+			kbTenantMap[id] = caller.TenantID
+			continue
 		}
-		return kbTenantMap[kbID]
+		allowed, err := permissions.CheckSearch(id, kb.TenantID)
+		if err == nil && allowed {
+			kbTenantMap[id] = kb.TenantID
+		} else if strict {
+			if err != nil {
+				return nil, err
+			}
+			return nil, apperrors.NewForbiddenError("无法访问所选知识库")
+		}
 	}
 
 	if len(knowledgeBaseIDs) > 0 {
 		for _, kbID := range knowledgeBaseIDs {
 			fullKBSet[kbID] = true
-			kbTenant := resolveKBTenant(kbID)
+			kbTenant := kbTenantMap[kbID]
 			if kbTenant == 0 {
 				continue
 			}
@@ -537,8 +567,25 @@ func (s *sessionService) buildSearchTargets(
 	if len(knowledgeIDs) > 0 {
 		knowledgeList, err := s.knowledgeService.GetKnowledgeBatchWithSharedAccess(ctx, tenantID, knowledgeIDs)
 		if err != nil {
+			if strict {
+				return nil, err
+			}
 			logger.Warnf(ctx, "Failed to get knowledge batch for search targets: %v", err)
 			return targets, nil // Return what we have, don't fail
+		}
+
+		if strict {
+			found := make(map[string]bool)
+			for _, row := range knowledgeList {
+				if row != nil && row.KnowledgeBaseID != "" {
+					found[row.ID] = true
+				}
+			}
+			for _, id := range knowledgeIDs {
+				if !found[id] {
+					return nil, apperrors.NewForbiddenError("无法访问所选文档")
+				}
+			}
 		}
 
 		// Group knowledge IDs by their KB, excluding those already covered by full KB search
@@ -581,7 +628,7 @@ func (s *sessionService) buildSearchTargets(
 		if kbID == "" || len(tagIDs) == 0 {
 			continue
 		}
-		kbTenant := resolveKBTenant(kbID)
+		kbTenant := kbTenantMap[kbID]
 		if kbTenant == 0 {
 			continue
 		}
@@ -709,7 +756,13 @@ func (s *sessionService) KnowledgeQAByEvent(ctx context.Context,
 	var retrievalStart time.Time
 	var understandProgress *chatpipeline.StageProgress
 	var understandStart time.Time
+	hideProgress := false
 	for _, eventType := range eventList {
+		restricted, policyErr := checkQAStage(ctx, chatManage, eventType)
+		hideProgress = hideProgress || restricted
+		if policyErr != nil {
+			return policyErr
+		}
 		stageStart := time.Now()
 		// Wrap each pipeline stage in a Langfuse span so the trace timeline
 		// shows the gaps between LLM/embedding/rerank generations (the work
@@ -734,11 +787,11 @@ func (s *sessionService) KnowledgeQAByEvent(ctx context.Context,
 				},
 			})
 		}
-		if eventType == types.QUERY_UNDERSTAND && chatpipeline.ShouldEmitQueryUnderstandProgress(chatManage) {
+		if !hideProgress && eventType == types.QUERY_UNDERSTAND && chatpipeline.ShouldEmitQueryUnderstandProgress(chatManage) {
 			understandStart = stageStart
 			understandProgress = chatpipeline.BeginQueryUnderstandProgress(stageCtx, chatManage)
 		}
-		if chatpipeline.IsConsolidatedRetrievalStage(eventType, chatManage) && retrievalProgress == nil {
+		if !hideProgress && chatpipeline.IsConsolidatedRetrievalStage(eventType, chatManage) && retrievalProgress == nil {
 			retrievalStart = stageStart
 			retrievalProgress = chatpipeline.BeginRetrievalProgress(stageCtx, chatManage)
 		}
@@ -748,6 +801,9 @@ func (s *sessionService) KnowledgeQAByEvent(ctx context.Context,
 		// already closed the stream, so the frontend only saw citations on refresh.
 		if eventType == types.CHAT_COMPLETION_STREAM {
 			emitKnowledgeReferencesEvent(ctx, chatManage)
+		}
+		if eventType == types.CHUNK_SEARCH_PARALLEL && access.KBPolicyPreviewEnabled() {
+			stageCtx = access.WithQASearch(stageCtx, chatManage.SearchTargets.GetAllKnowledgeBaseIDs())
 		}
 		err := s.eventManager.Trigger(stageCtx, eventType, chatManage)
 		if understandProgress != nil && eventType == types.QUERY_UNDERSTAND {
@@ -894,6 +950,9 @@ func (s *sessionService) SearchKnowledge(ctx context.Context,
 	// Build unified search targets (computed once, used throughout pipeline)
 	searchTargets, err := s.buildSearchTargets(ctx, tenantID, knowledgeBaseIDs, knowledgeIDs, tagScopes)
 	if err != nil {
+		if appErr, ok := apperrors.IsAppError(err); ok {
+			return nil, appErr
+		}
 		return nil, fmt.Errorf("build search targets: %w", err)
 	}
 
@@ -1006,6 +1065,11 @@ func (s *sessionService) runKnowledgeSearchPipeline(
 	logger.Infof(ctx, "Trigger search event list: %v", searchEvents)
 
 	for _, event := range searchEvents {
+		if event == types.CHUNK_RERANK {
+			if err := checkDirectHits(ctx, chatManage.SearchTargets, chatManage.SearchResult); err != nil {
+				return nil, err
+			}
+		}
 		logger.Infof(ctx, "Starting to trigger search event: %v", event)
 		stageCtx, stageSpan := langfuse.GetManager().StartSpan(ctx, langfuse.SpanOptions{
 			Name: "pipeline." + string(event),
@@ -1032,6 +1096,9 @@ func (s *sessionService) runKnowledgeSearchPipeline(
 			return nil, err.Err
 		}
 		logger.Infof(ctx, "Event %v triggered successfully", event)
+	}
+	if err := checkDirectHits(ctx, chatManage.SearchTargets, chatManage.MergeResult); err != nil {
+		return nil, err
 	}
 	return chatManage.MergeResult, nil
 }
@@ -1330,7 +1397,7 @@ func emitKnowledgeReferencesEvent(ctx context.Context, chatManage *types.ChatMan
 		Type:      types.EventType(event.EventAgentReferences),
 		SessionID: chatManage.SessionID,
 		Data: event.AgentReferencesData{
-			References: chatManage.MergeResult,
+			References: publicQAReferences(chatManage.MergeResult),
 		},
 	}); err != nil {
 		logger.Errorf(ctx, "Failed to emit references event: %v", err)

@@ -222,7 +222,19 @@ func (h *KnowledgeBaseHandler) writeKBListResponse(
 		}
 		out = append(out, buildKBResponse(kb, view, extras))
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": out})
+	response := gin.H{"success": true, "data": out}
+	// The chat picker and document browser share a request, never a grant.
+	if access.KBPolicyPreviewEnabled() && c.Query("include_qa") == "true" {
+		choices := make([]gin.H, 0, len(kbs))
+		for _, kb := range kbs {
+			if value, managed := rights[kb.ID]; managed && value&access.Ask == 0 {
+				continue
+			}
+			choices = append(choices, gin.H{"id": kb.ID, "name": kb.Name})
+		}
+		response["qa"] = choices
+	}
+	c.JSON(http.StatusOK, response)
 }
 
 // sharedKBRow projects a SharedKnowledgeBaseInfo into a response payload

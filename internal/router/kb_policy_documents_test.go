@@ -101,6 +101,12 @@ func TestKBPolicyDocumentHTTP(t *testing.T) {
 	docs.rights = access.Ask
 	call("GET", "/knowledge/doc", "", 403)
 	require.NotContains(t, call("GET", "/knowledge-bases", "", 200), "library")
+	const picker = "/knowledge-bases?include_qa=true"
+	require.JSONEq(t, `{"success":true,"data":[],"qa":[{"id":"kb","name":"library"}]}`, call("GET", picker, "", 200))
+	docs.rights = access.Read
+	require.Contains(t, call("GET", picker, "", 200), `"qa":[]`)
+	docs.rights = access.Ask | access.Read
+	require.Contains(t, call("GET", picker, "", 200), `"qa":[{"id":"kb","name":"library"}]`)
 	docs.rights = access.Manage
 	for _, path := range []string{"/knowledge-bases", "/knowledge-bases/kb"} {
 		row := call("GET", path, "", 200)
