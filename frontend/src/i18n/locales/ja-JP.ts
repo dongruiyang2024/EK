@@ -4316,6 +4316,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: '参照元を確認できないか、アクセス権が変更されたため、回答を非表示にしました。',
     memoryUsedCount: '{count}件のメモリを使用',
     memoryForget: 'このメモリを削除',
     memoryForgotten: 'メモリを削除しました',

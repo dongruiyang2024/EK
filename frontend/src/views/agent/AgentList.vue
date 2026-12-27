@@ -704,7 +704,7 @@
             </template>
           </div>
           <div class="shared-detail-drawer-footer">
-            <t-button theme="primary" block @click="handleUseSharedAgentInChat(currentSharedAgent)">
+            <t-button v-if="deployment.supportsChatAgent(currentSharedAgent.agent)" theme="primary" block @click="handleUseSharedAgentInChat(currentSharedAgent)">
               {{ $t('agent.detail.useInChat') }}
             </t-button>
           </div>
@@ -744,6 +744,7 @@ import type { SharedAgentInfo, OrganizationSharedAgentItem } from '@/api/organiz
 import AgentEditorModal from './AgentEditorModal.vue'
 import { useAssistantPageContext } from '@/composables/useAssistantPageContext'
 import ContextualGuide from '@/components/ContextualGuide.vue'
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import TenantModelsGuide from '@/components/TenantModelsGuide.vue'
 import { focusAgentEditorSection, markContextualGuideDone } from '@/config/contextualGuides'
 import { useTenantModelReadiness } from '@/composables/useTenantModelReadiness'
@@ -771,6 +772,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const uiStore = useUIStore()
 const orgStore = useOrganizationStore()
+const deployment = useDeploymentCapabilitiesStore()
 const chatResources = useChatResourcesStore()
 const { loaded: modelsReadyLoaded, isReadyForAgent } = useTenantModelReadiness()
 const selectedResourceSort = ref<ResourceSortValue>(DEFAULT_RESOURCE_SORT)
@@ -1532,7 +1534,7 @@ const openCreateModal = () => {
 const handleCreateAgent = () => {
   if (!isReadyForAgent.value) {
     MessagePlugin.warning(t('contextualGuide.tenantModels.needChatModelFirst'))
-    uiStore.openSettings('models')
+    if (!deployment.managedModels) uiStore.openSettings('models')
     return
   }
   markContextualGuideDone('agentList')

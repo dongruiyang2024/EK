@@ -78,7 +78,7 @@
               <t-icon class="icon" name="lock-on" />
               <span>{{ t('chatHeader.grants.menu') }}</span>
             </button>
-            <button type="button" class="card-menu-item" @click="onMenuAction('copyMarkdown')">
+            <button v-if="deploymentCapabilities.isSupported('chat.history_export')" type="button" class="card-menu-item" @click="onMenuAction('copyMarkdown')">
               <t-icon class="icon" name="file-copy" />
               <span>{{ t('chatHeader.copyMarkdown') }}</span>
             </button>
@@ -311,6 +311,7 @@ async function submitTitleEdit(): Promise<void> {
 }
 
 async function copyMarkdown(): Promise<void> {
+  if (!deploymentCapabilities.isSupported('chat.history_export')) return
   const session = props.session
   if (!session || busyAction.value) return
   busyAction.value = 'markdown'

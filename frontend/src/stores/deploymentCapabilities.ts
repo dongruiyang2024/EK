@@ -1,5 +1,6 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { BUILTIN_SMART_REASONING_ID } from '@/api/agent'
 import { getDeploymentCapabilities } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -46,7 +47,13 @@ export const useDeploymentCapabilitiesStore = defineStore('deploymentCapabilitie
     })
   }
 
+  const managedModels = computed(() => capabilities.value['settings.ek_account']?.supported === true)
+  const supportsChatAgent = (agent: { id: string; config?: { agent_mode?: string } }) =>
+    isSupported('chat.smart_reasoning') || (agent.id !== BUILTIN_SMART_REASONING_ID && agent.config?.agent_mode !== 'smart-reasoning')
+
   return {
+    managedModels,
+    supportsChatAgent,
     edition,
     capabilities,
     loaded,

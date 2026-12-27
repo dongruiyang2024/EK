@@ -45,7 +45,7 @@
       
       <!-- 添加模型选项（在底部） -->
       <t-option
-        v-if="!disabled"
+        v-if="!disabled && !deployment.managedModels"
         value="__add_model__"
         class="add-model-option"
       >
@@ -59,6 +59,7 @@
 </template>
 
 <script setup lang="ts">
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { ref, computed, watch, onMounted } from 'vue'
 import { type ModelConfig } from '@/api/model'
 import { useChatResourcesStore } from '@/stores/chatResources'
@@ -98,6 +99,7 @@ const emit = defineEmits<{
 const models = ref<ModelConfig[]>([])
 const loading = ref(false)
 const { t } = useI18n()
+const deployment = useDeploymentCapabilitiesStore()
 const chatResources = useChatResourcesStore()
 
 const placeholderText = computed(() => {
@@ -156,7 +158,7 @@ const loadModels = async () => {
 const handleModelChange = (value?: string) => {
   // 如果选择的是添加模型选项，触发添加事件而不更新选中值
   if (value === '__add_model__') {
-    emit('add-model')
+    if (!deployment.managedModels) emit('add-model')
     return
   }
   emit('update:selectedModelId', value || '')

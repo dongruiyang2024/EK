@@ -4,12 +4,14 @@
 </template>
 
 <script setup lang="ts">
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import SpotlightGuide from '@/components/SpotlightGuide.vue'
 import { GLOBAL_USER_GUIDE_KEY, OPEN_NEW_USER_GUIDE_EVENT } from '@/config/contextualGuides'
 import { useUIStore } from '@/stores/ui'
 import type { SpotlightGuideStep } from '@/types/spotlightGuide'
 
+const deployment = useDeploymentCapabilitiesStore()
 const uiStore = useUIStore()
 let settingsOpenedByGuide = false
 
@@ -40,15 +42,15 @@ const steps = computed<SpotlightGuideStep[]>(() => [
     placement: 'right',
     before: () => uiStore.expandSidebar(),
   },
-  {
+  ...(deployment.managedModels ? [] : [{
     key: 'models',
     target: '[data-guide="settings-add-model"], [data-guide="settings-models"]',
-    placement: 'left',
+    placement: 'left' as const,
     before: () => {
       uiStore.openSettings('models')
       settingsOpenedByGuide = true
     },
-  },
+  }]),
   { key: 'done' },
 ])
 

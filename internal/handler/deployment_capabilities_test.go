@@ -128,3 +128,21 @@ func TestRemoteSandboxCapabilityIsOffOnLiteDesktop(t *testing.T) {
 	none := BuildDeploymentCapabilities("standard", DeploymentFeatureAvailability{})
 	require.Equal(t, "route_not_registered", none.Capabilities["settings.sandbox.remote"].Reason)
 }
+
+func TestEKChatCapabilities(t *testing.T) {
+	for _, tc := range []struct {
+		standard, preview  string
+		managed, chatTools bool
+	}{
+		{"false", "false", false, true}, {"false", "true", false, false}, {"true", "false", true, false},
+	} {
+		t.Setenv("EK_GATEWAY_URL", "")
+		t.Setenv("EK_DEPLOYMENT_TOKEN", "")
+		t.Setenv("EK_STANDARD", tc.standard)
+		t.Setenv("EK_KB_PERMISSIONS_PREVIEW", tc.preview)
+		caps := BuildDeploymentCapabilities("standard", DeploymentFeatureAvailability{}).Capabilities
+		require.Equal(t, tc.managed, caps["settings.ek_account"].Supported)
+		require.Equal(t, tc.chatTools, caps["chat.smart_reasoning"].Supported)
+		require.Equal(t, tc.chatTools, caps["chat.history_export"].Supported)
+	}
+}

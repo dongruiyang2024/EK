@@ -4677,6 +4677,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: 'Ответ скрыт. Не удалось проверить источники или изменились права доступа.',
     memoryUsedCount: 'Использовано записей памяти: {count}',
     memoryForget: 'Удалить эту запись',
     memoryForgotten: 'Запись удалена',

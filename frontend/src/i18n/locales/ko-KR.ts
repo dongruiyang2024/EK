@@ -4677,6 +4677,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: '출처를 확인할 수 없거나 접근 권한이 변경되어 답변이 숨겨졌습니다.',
     memoryUsedCount: '기억 {count}개를 참고했습니다',
     memoryForget: '이 기억 삭제',
     memoryForgotten: '기억을 삭제했습니다',

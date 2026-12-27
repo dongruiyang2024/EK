@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/sandbox"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,8 @@ import (
 var DeploymentCapabilityKeys = []string{
 	"organizations",
 	"agents",
+	"chat.smart_reasoning",
+	"chat.history_export",
 	"integrations.im",
 	"integrations.embed",
 	"integrations.api",
@@ -108,6 +111,8 @@ func BuildDeploymentCapabilities(
 		Capabilities: map[string]DeploymentCapability{
 			"organizations":           organizations,
 			"agents":                  supportedDeploymentCapability(available.Agents),
+			"chat.smart_reasoning":    supportedDeploymentCapability(!access.KBPolicyPreviewEnabled()),
+			"chat.history_export":     supportedDeploymentCapability(!access.KBPolicyPreviewEnabled()),
 			"integrations.im":         supportedDeploymentCapability(available.IM),
 			"integrations.embed":      supportedDeploymentCapability(available.Embed),
 			"integrations.api":        supportedDeploymentCapability(available.API),

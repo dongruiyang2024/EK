@@ -931,41 +931,29 @@ const loadAgents = async (force = false) => {
   }
 };
 
-// 默认选中的 builtin（builtin-quick-answer）也可能被当前空间管理员停用。
-// 列表加载完后做一次纠偏：若当前选中的是本空间停用的 agent（仅限「我的/builtin」，
-// 共享智能体由源空间决定，本地停用列表不适用），按 智能推理 → 快速问答 →
-// 第一个可用 的顺序兜底切换。全部都被停用时保持原选择不动（极端场景，UI 仍会
-// 在 enabledAgents 过滤后显示空，由用户在智能体页恢复任意一个）。
+// A restored session can still point at a disabled or unavailable agent.
+const enabledAgents = computed(() =>
+  agents.value.filter(a => !disabledOwnAgentIds.value.includes(a.id) && deploymentCapabilities.supportsChatAgent(a))
+);
+
 const ensureSelectedAgentNotDisabled = () => {
-  if (settingsStore.selectedAgentSourceTenantId) return
-  const currentId = settingsStore.selectedAgentId || BUILTIN_QUICK_ANSWER_ID
-  if (!disabledOwnAgentIds.value.includes(currentId)) return
+  const currentId = selectedAgentId.value
+  const unsupported = !deploymentCapabilities.supportsChatAgent(selectedAgent.value)
+    || (currentId === BUILTIN_SMART_REASONING_ID && !deploymentCapabilities.isSupported('chat.smart_reasoning'))
+  if (!unsupported && (settingsStore.selectedAgentSourceTenantId || !disabledOwnAgentIds.value.includes(currentId))) return
 
-  const isEnabled = (id: string) =>
-    agents.value.some(a => a.id === id) && !disabledOwnAgentIds.value.includes(id)
-
-  let fallback: CustomAgent | undefined
-  if (isEnabled(BUILTIN_SMART_REASONING_ID)) {
-    fallback = agents.value.find(a => a.id === BUILTIN_SMART_REASONING_ID)
-  } else if (isEnabled(BUILTIN_QUICK_ANSWER_ID)) {
-    fallback = agents.value.find(a => a.id === BUILTIN_QUICK_ANSWER_ID)
-  } else {
-    fallback = agents.value.find(a => !disabledOwnAgentIds.value.includes(a.id))
-  }
+  const available = enabledAgents.value
+  const fallback = available.find(a => a.id === BUILTIN_SMART_REASONING_ID)
+    ?? available.find(a => a.id === BUILTIN_QUICK_ANSWER_ID)
+    ?? available[0]
   if (!fallback) return
-
   settingsStore.selectAgent(fallback.id)
-  // selectAgent 内部仅对两个 builtin 常量自动切 isAgentEnabled；自定义 agent 兜底时
-  // 需要按其 agent_mode 显式同步一次，保证模式徽标与对话行为一致。
   if (fallback.id !== BUILTIN_QUICK_ANSWER_ID && fallback.id !== BUILTIN_SMART_REASONING_ID) {
     settingsStore.toggleAgent(fallback.config?.agent_mode === 'smart-reasoning')
   }
 }
 
-// 对话下拉中展示的「我的」智能体（排除当前空间已停用的）
-const enabledAgents = computed(() =>
-  agents.value.filter(a => !disabledOwnAgentIds.value.includes(a.id))
-);
+watch([selectedAgentId, selectedAgent, enabledAgents], ensureSelectedAgentNotDisabled, { immediate: true })
 
 // LAST_CHAT_MODEL_KEY scopes the per-user "last selected chat model"
 // to localStorage. The previous implementation wrote this back to the
@@ -1095,6 +1083,7 @@ const handleModelChange = (value: string | number | Array<string | number> | und
     return;
   }
   if (val === '__add_model__') {
+    if (deploymentCapabilities.managedModels) return;
     if (!props.embeddedMode) selectedModelId.value = readLastChatModelID();
     handleGoToConversationModels();
     return;
@@ -2384,6 +2373,7 @@ const handleAgentNotReady = (
 };
 
 const handleSelectAgent = async (agent: CustomAgent, sourceTenantId?: string) => {
+  if (!deploymentCapabilities.supportsChatAgent(agent)) return;
   if (!chatResources.isLoaded('models')) {
     await loadChatModels()
   }
@@ -3058,7 +3048,7 @@ defineExpose({
             <div class="model-selector-dropdown" :style="modelDropdownStyle" @click.stop>
               <div class="model-selector-header">
                 <span>{{ $t('conversationSettings.models.chatGroupLabel') }}</span>
-                <button class="model-selector-add" type="button" @click="handleModelChange('__add_model__')">
+                <button v-if="!deploymentCapabilities.managedModels" class="model-selector-add" type="button" @click="handleModelChange('__add_model__')">
                   <span class="add-icon">+</span>
                   <span class="add-text">{{ $t('input.addModel') }}</span>
                 </button>

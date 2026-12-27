@@ -61,7 +61,7 @@
           </div>
 
           <!-- 运行模式（首先选择） -->
-          <div class="setting-row">
+          <div v-if="deploymentCapabilities.isSupported('chat.smart_reasoning')" class="setting-row">
             <div class="setting-info">
               <label>{{ $t('agent.editor.mode') }} <span class="required">*</span></label>
               <p class="desc">{{ agentMode === 'smart-reasoning' ? $t('agent.editor.agentDesc') :
@@ -2886,7 +2886,7 @@ const defaultFormData = {
   is_builtin: false,
   config: {
     // 基础设置
-    agent_mode: 'smart-reasoning' as 'quick-answer' | 'smart-reasoning',
+    agent_mode: (deploymentCapabilities.isSupported('chat.smart_reasoning') ? 'smart-reasoning' : 'quick-answer') as 'quick-answer' | 'smart-reasoning',
     system_prompt: '',
     context_template: '',
     // 模型设置

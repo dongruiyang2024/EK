@@ -1,6 +1,8 @@
 export const DEPLOYMENT_CAPABILITY_KEYS = [
   'organizations',
   'agents',
+  'chat.smart_reasoning',
+  'chat.history_export',
   'integrations.im',
   'integrations.embed',
   'integrations.api',

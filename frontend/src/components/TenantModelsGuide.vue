@@ -4,6 +4,7 @@
 </template>
 
 <script setup lang="ts">
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import SpotlightGuide from '@/components/SpotlightGuide.vue'
 import {
@@ -29,6 +30,7 @@ const stepI18nPrefix = computed(() =>
     : 'contextualGuide.tenantModels.steps',
 )
 
+const deployment = useDeploymentCapabilitiesStore()
 const uiStore = useUIStore()
 const active = ref(false)
 let settingsOpenedByGuide = false
@@ -70,7 +72,7 @@ const onStepChange = ({ toKey }: { toKey: string }) => {
 let waitGlobalTimer: ReturnType<typeof setTimeout> | null = null
 
 const tryOpen = () => {
-  if (active.value || !props.when || isContextualGuideDone('tenantModels')) return
+  if (deployment.managedModels || active.value || !props.when || isContextualGuideDone('tenantModels')) return
   openTimer = setTimeout(() => {
     if (!props.when || isContextualGuideDone('tenantModels')) return
     active.value = true

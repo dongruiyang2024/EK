@@ -4679,6 +4679,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: '無法核實來源或存取權限已變更，此回答已隱藏。',
     memoryUsedCount: '本次使用了 {count} 條記憶',
     memoryForget: '刪除這條記憶',
     memoryForgotten: '已刪除這條記憶',

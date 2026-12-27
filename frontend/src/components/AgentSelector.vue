@@ -184,6 +184,7 @@ import { ref, computed, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { Icon as TIcon, Tooltip as TTooltip } from 'tdesign-vue-next';
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities';
 import { type CustomAgent, BUILTIN_QUICK_ANSWER_ID, BUILTIN_SMART_REASONING_ID } from '@/api/agent';
 import AgentAvatar from '@/components/AgentAvatar.vue';
 import { useOrganizationStore } from '@/stores/organization';
@@ -207,6 +208,7 @@ import {
 
 const { t, locale } = useI18n();
 const router = useRouter();
+const deployment = useDeploymentCapabilitiesStore();
 const orgStore = useOrganizationStore();
 const settingsStore = useSettingsStore();
 const chatResources = useChatResourcesStore();
@@ -273,7 +275,8 @@ const toCustomAgent = (agent: SharedAgentInfo['agent']): CustomAgent => ({
 const sharedAgentsList = computed<SharedAgentSelection[]>(() =>
   (orgStore.sharedAgents || [])
     .filter(shared => !shared.disabled_by_me)
-    .map(shared => ({ ...shared, agent: toCustomAgent(shared.agent) })),
+    .map(shared => ({ ...shared, agent: toCustomAgent(shared.agent) }))
+    .filter(shared => deployment.supportsChatAgent(shared.agent)),
 );
 
 const currentAgentSourceTenantId = computed(() => settingsStore.selectedAgentSourceTenantId ?? null);
