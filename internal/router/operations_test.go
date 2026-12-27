@@ -61,6 +61,20 @@ func TestBuiltinOperationsMatchRegisteredRoutes(t *testing.T) {
 	}
 }
 
+func TestEKStandardOperationsMatchRegisteredRoutes(t *testing.T) {
+	t.Setenv("EK_STANDARD", "true")
+	engine := gin.New()
+	g := newRBACGuards(nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	registerOperationAreas(engine.Group("/api/v1"), g)
+	catalog := operations.Builtin()
+	assertOperationRoutesExist(engine, catalog)
+	for _, id := range []string{"model.list", "model.get"} {
+		if _, ok := catalog.Get(id); !ok {
+			t.Errorf("missing built-in model operation %s", id)
+		}
+	}
+}
+
 // TestBuiltinOperationRolesMatchRouteGuards calls every operation's route
 // with RBAC enforced, as each workspace role, and requires the lowest role
 // the guards let through to be the operation's declared Role. The caller
