@@ -52,7 +52,12 @@ for name, size in keys.items():
         raise SystemExit(f"{name} 格式不符，请核实原密钥")
 if len({data[name] for name in keys}) != len(keys):
     raise SystemExit("不能复用不同用途的密钥")
-url = urlsplit(data["EK_GATEWAY_URL"])
+try:
+    url = urlsplit(data["EK_GATEWAY_URL"])
+    if url.port == 0:
+        raise ValueError
+except ValueError:
+    raise SystemExit("网关地址或端口无效") from None
 if url.scheme != "https" or not url.hostname or not re.fullmatch(r"https://[a-zA-Z0-9.-]+(:[0-9]+)?", data["EK_GATEWAY_URL"]):
     raise SystemExit("网关应填写 HTTPS 源地址，不含路径")
 if not re.fullmatch(r"ek_[a-f0-9]{64}", data["EK_DEPLOYMENT_TOKEN"]):

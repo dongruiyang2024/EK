@@ -1,7 +1,7 @@
 # Run from a dedicated per-customer directory with its own .env and files/.
 services:
   frontend:
-    image: ek/standard-ui:2673b4c9
+    image: ek/standard-ui:071801ba
     pull_policy: never
     ports: ["127.0.0.1:${FRONTEND_PORT:-8088}:80"]
     environment:
@@ -16,7 +16,7 @@ services:
     networks: [edge]
     restart: unless-stopped
   app:
-    image: ek/standard-app:2673b4c9
+    image: ek/standard-app:071801ba
     pull_policy: never
     environment:
       EK_STANDARD: "true"
@@ -73,7 +73,7 @@ services:
     networks: [edge, private]
     restart: unless-stopped
   docreader:
-    image: ek/standard-reader:2673b4c9
+    image: ek/standard-reader:071801ba
     pull_policy: never
     environment:
       GRPC_AUTH_TOKEN: "${GRPC_AUTH_TOKEN:?required}"
