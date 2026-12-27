@@ -6,7 +6,7 @@
 
 | 组件 | 本次固定版本 |
 | --- | --- |
-| EK 应用、前端、解析服务 | 源码 `071801ba6c34bdd88c1fafdb8725ecbbc64cfa62`，数据库迁移至 129 |
+| EK 应用、前端、解析服务 | 源码 `3e1de4132e1612ea1cddf3ba2eee55015bba99b9`，数据库迁移至 129 |
 | 检索及数据库 | `paradedb/paradedb:v0.25.11-pg17`，同库保存向量和关键字索引 |
 | 任务队列 | `redis:7.0.15-alpine`，启用 AOF |
 | 中心模型网关 | `api-product` 的 `feat/ek-enterprise-billing` 分支，`a3ef70a8f974e7fb254ee0d43e1566ffd66a1d33`，迁移 185、186 |
@@ -19,14 +19,14 @@
 
 **网络**　企业反向代理负责 HTTPS、证书和访问范围，转发到本机 127.0.0.1:8088。流式问答关闭代理缓冲，上传上限与 50 MB 配置一致。数据库、Redis、解析服务不映射主机端口。运行机只允许应用访问经批准的模型网关 TCP 443 和必要的内部 DNS、授时等基础服务。由客户出口防火墙按容器实际出口实施白名单，Compose 本身不提供域名级限制。禁止直接访问外部模型、远程调试、公共文件链接和任意网址抓取。解析服务使用内部网络，离线前检查解析依赖已打入镜像。
 
-**数据约定**　先书面确认允许处理的资料、上游服务及留存规则、每种用途的报价、输出限制、舍入和待核对时限。向量化可能外发全文，问答可能外发问题、对话上下文和检索片段。标准镜像关闭前端 Nginx 访问日志。应用请求日志只保留时间、级别、请求号、路由模板、状态码和耗时。外层代理也要排除查询串、邀请链接和来源页。关闭追踪与模型调试，网关和代理禁止记录正文、请求头凭据与响应体。用虚构标记在应用、解析器、网关及代理日志中检查。未通过前只允许用演示资料。
+**数据约定**　先书面确认允许处理的资料、上游服务及留存规则、每种用途的报价、输出限制、舍入和待核对时限。向量化可能外发全文，问答可能外发问题、对话上下文和检索片段。标准镜像关闭前端 Nginx 访问日志。应用默认记录 4xx 和 5xx 请求，调至 info 可查看成功请求。请求日志只保留时间、级别、请求号、路由模板、状态码和耗时。外层代理也要排除查询串、邀请链接和来源页。关闭追踪与模型调试，网关和代理禁止记录正文、请求头凭据与响应体。用虚构标记在应用、解析器、网关及代理日志中检查。未通过前只允许用演示资料。
 
 ## 1. 构建与交接
 
 在具备构建网络和 Docker 的打包机，从仓库根目录执行。脚本按固定提交导出源码并生成镜像包，临时构建目录会打印在控制台。完成后按本机流程清理该临时目录。
 
 ```bash
-bash deploy/standard/bundle.sh /srv/releases/ek-071801ba
+bash deploy/standard/bundle.sh /srv/releases/ek-3e1de413
 ```
 
 将整个发行目录经受控渠道交付，另行核对 SHA256SUMS 的来源。系统密钥在客户机上生成。网关运营应先核实专用分组、真实模型返回的 token、硬上限和费率，绑定独立企业并签发部署凭据。聊天用途为 knowledge_qa、query_rewrite、session_title、document_summary、document_auto_tag、question_generation。向量用途为 query_embedding、index。只开放已验证的用途，无默认售价。未收到可信用量的记录由运营在「EK 企业账户 → 未结调用」核对。确认上游结束后再结算或释放。
@@ -36,7 +36,7 @@ bash deploy/standard/bundle.sh /srv/releases/ek-071801ba
 在干净主机的本地终端操作，先不接企业公网或正式流量。使用有权管理此实例及读取其上传文件的专用运维账号。
 
 ```bash
-cd /srv/releases/ek-071801ba
+cd /srv/releases/ek-3e1de413
 sha256sum -c SHA256SUMS
 docker image load -i images.tar
 while read -r name expected; do
@@ -60,7 +60,7 @@ docker compose up -d --wait
 通过受限入口用该邮箱注册。此时将 DISABLE_REGISTRATION 改回 true，保留 ADMIN_EMAIL 并执行 `docker compose up -d --wait --force-recreate app frontend`。系统中尚无管理员时，启动引导会提升该账号。退出后重新登录，确认能进入系统用户管理与企业账户。清空 ADMIN_EMAIL，再次一同重建 app 和 frontend，让前端代理重新解析应用地址。若原库已有管理员，使用原管理员交接，不通过环境变量抢占。核查系统设置里的实际注册策略，数据库设置可能覆盖环境默认值，用未登录浏览器验证公开注册已关闭。
 
 ```bash
-release=/srv/releases/ek-071801ba
+release=/srv/releases/ek-3e1de413
 python3 "$release/config.py" check .
 docker compose ps
 docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ek -d ek < "$release/check.sql"
@@ -76,7 +76,7 @@ docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ek -d ek < "$relea
 set -euo pipefail
 umask 077
 cd /srv/ek/customer-a
-release=/srv/releases/ek-071801ba
+release=/srv/releases/ek-3e1de413
 dest=/mnt/encrypted-backup/customer-a-$(date +%Y%m%d-%H%M%S)
 docker compose stop frontend app docreader
 docker compose exec -T postgres pg_dump -U ek -d ek -Fc --no-owner > "$dest.dump"
@@ -94,7 +94,7 @@ bash "$release/snapshot.sh" verify "$dest"
 
 ```bash
 set -euo pipefail
-release=/srv/releases/ek-071801ba
+release=/srv/releases/ek-3e1de413
 backup=/mnt/encrypted-backup/customer-a-YYYYMMDD-HHMMSS
 bash "$release/snapshot.sh" unpack "$backup" /srv/ek/recovery-a
 cd /srv/ek/recovery-a
