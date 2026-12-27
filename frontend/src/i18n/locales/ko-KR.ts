@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: '미리 볼 수 있는 본문이 없습니다',
     title: '접근 권한',
-    documentsOnly: '문서에만 적용',
     default: '공간 기본 권한',
     inherit: '상속',
     fixed: '개별 설정',

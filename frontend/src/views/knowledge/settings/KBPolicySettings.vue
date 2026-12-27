@@ -1,7 +1,7 @@
 <template>
   <section class="policy">
     <div class="bar heading">
-      <h3>{{ t('kbPolicy.title') }} <span class="badge pending">{{ t('kbPolicy.documentsOnly') }}</span></h3>
+      <h3>{{ t('kbPolicy.title') }}</h3>
       <button class="plain" @click="historyOpen = !historyOpen">
         <t-icon :name="historyOpen ? 'usergroup' : 'history'" />
         {{ historyOpen ? t('kbPolicy.members') : t('kbPolicy.changes') }}
@@ -87,7 +87,7 @@
               <button class="icon" :aria-label="t('common.close')" :disabled="saving" @click="sheet?.close()"><t-icon name="close" /></button>
             </div>
           </div>
-          <div class="meta"><t-icon name="book-open" />{{ kbName }} <span class="badge pending">{{ t('kbPolicy.documentsOnly') }}</span></div>
+          <div class="meta"><t-icon name="book-open" />{{ kbName }}</div>
           <div class="bar">
             <div v-if="error" role="alert" class="warning">{{ error }}</div>
             <div v-else-if="editing && notice" role="status" :class="{warning: invalid || removed}">{{ notice }}</div>
@@ -374,7 +374,7 @@ onMounted(load)
   .actions { flex-shrink:0; justify-content:flex-end; gap:5px }
   .heading { margin:0 42px 17px 0; h3 { display:flex; align-items:center; flex-wrap:wrap; gap:10px } }
   .badge { display:inline-block; width:fit-content; font-weight:500; font-size:12px; color:var(--muted); background:var(--back); padding:3px 7px; border-radius:6px }
-  .fixed,.pending { background:var(--tint); color:var(--accent) }
+  .fixed { background:var(--tint); color:var(--accent) }
   .deny,.warning { color:var(--risk) }
   .badge.deny { background:color-mix(in srgb,var(--risk) 8%,transparent) }
   .defaults { border:1px solid var(--line); border-radius:8px; padding:12px 14px; flex-wrap:wrap;

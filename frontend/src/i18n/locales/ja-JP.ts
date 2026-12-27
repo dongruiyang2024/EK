@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: 'プレビューできる本文がありません',
     title: 'アクセス権',
-    documentsOnly: '文書のみ適用',
     default: 'スペースの既定値',
     inherit: '継承',
     fixed: '個別設定',

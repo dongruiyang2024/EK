@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: '暂无可预览的正文',
     title: '访问权限',
-    documentsOnly: '仅文档生效',
     default: '空间默认权限',
     inherit: '跟随空间',
     fixed: '单独设置',

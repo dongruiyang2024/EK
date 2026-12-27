@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: 'Нет текста для просмотра',
     title: 'Доступ',
-    documentsOnly: 'Только документы',
     default: 'Права по умолчанию',
     inherit: 'Наследование',
     fixed: 'Вручную',

@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: 'No text available for preview',
     title: 'Access',
-    documentsOnly: 'Documents only',
     default: 'Workspace defaults',
     inherit: 'Inherited',
     fixed: 'Custom',

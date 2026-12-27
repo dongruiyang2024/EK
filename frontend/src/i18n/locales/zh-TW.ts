@@ -2,7 +2,6 @@ export default {
   kbPolicy: {
     noText: '暫無可預覽的內文',
     title: '存取權限',
-    documentsOnly: '僅文件生效',
     default: '空間預設權限',
     inherit: '跟隨空間',
     fixed: '個別設定',
