@@ -65,6 +65,9 @@ var contextCloneAcrossDetach = map[ContextKey]bool{
 	EmbedQueryContextKey:   true,
 	EmbedVisitorContextKey: true,
 
+	// Hidden-row placeholders belong to a browser page, never to a background prompt.
+	HistoryPageContextKey: false,
+
 	// Diagnostics and presentation that background work is expected to keep.
 	// The Langfuse trace in particular must stay alive so the LLM / embedder /
 	// reranker / VLM / ASR wrappers attach their generations to the trace
