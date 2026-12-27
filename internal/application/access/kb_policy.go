@@ -9,7 +9,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
-// Opt in only in an isolated environment until chat and history are covered.
+// Mandatory for standard installations, opt-in elsewhere.
 func KBPolicyPreviewEnabled() bool {
 	return types.EKStandardEnabled() || os.Getenv("EK_KB_PERMISSIONS_PREVIEW") == "true"
 }
@@ -111,7 +111,7 @@ func LookupRights(ctx context.Context, ids []string) (map[string]KBRight, error)
 }
 
 // CheckDocumentRight never replaces API-key, tenant or resource checks.
-// For an uninitialized KB the caller still applies the existing RBAC guards.
+// The standard repository explicitly denies uninitialized KBs.
 func CheckDocumentRight(ctx context.Context, id string, required KBRight) (bool, error) {
 	rights, err := LookupRights(ctx, []string{id})
 	if err != nil {

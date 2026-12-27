@@ -258,6 +258,14 @@ func TestKBPolicyReviewedLegacyImport(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, access.Manage, rights["old"])
 	require.NotContains(t, rights, "unknown")
+	t.Setenv("EK_STANDARD", "true")
+	strict, err := store.DocumentRights(policyActor("a"), []string{"old", "unknown", "missing"})
+	require.NoError(t, err)
+	require.Equal(t, access.Manage, strict["old"])
+	for _, id := range []string{"unknown", "missing"} {
+		require.Contains(t, strict, id)
+		require.Zero(t, strict[id])
+	}
 	require.Equal(t, access.AllRights, rights["kb"])
 	other, err := store.DocumentRights(policyActor("b"), []string{"old"})
 	require.NoError(t, err)

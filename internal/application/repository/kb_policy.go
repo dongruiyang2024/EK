@@ -330,7 +330,14 @@ func (r *KBPolicyRepository) DocumentRights(ctx context.Context, ids []string) (
 	if err != nil {
 		return nil, err
 	}
-	result := make(map[string]access.KBRight, len(rows))
+	result := make(map[string]access.KBRight, len(ids))
+	// Standard installations must not silently inherit workspace-wide access
+	// for a missing or not yet reviewed legacy policy.
+	if types.EKStandardEnabled() {
+		for _, id := range ids {
+			result[id] = 0
+		}
+	}
 	for _, row := range rows {
 		result[row.KBID] = 0
 		if machine || caller.TenantID != row.TenantID || caller.UserID == "" || types.IsSyntheticUserID(caller.UserID) {
