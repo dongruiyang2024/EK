@@ -88,6 +88,17 @@ func NewMessageHandler(
 // prompts raised for the caller are shown; the messages themselves were
 // already scoped to the caller's session.
 func (h *MessageHandler) attachPendingPrompts(ctx context.Context, sessionID string, messages []*types.Message) {
+	// Never attach prompts or collaboration metadata to a hidden answer.
+	page := make([]*types.Message, 0, len(messages))
+	for _, m := range messages {
+		if !m.HistoryRestricted {
+			page = append(page, m)
+		}
+	}
+	if len(page) == 0 {
+		return
+	}
+	messages = page
 	ids := make([]string, 0, len(messages))
 	for _, m := range messages {
 		ids = append(ids, m.ID)
@@ -180,7 +191,7 @@ func (h *MessageHandler) resolveResourceRewriter(c *gin.Context) (*storageurl.Re
 // @x-agent-hint "The latest messages of one of the user's conversations, oldest first. For earlier ones, pass the created_at of the first message as before_time."
 // @Router       /messages/{session_id}/load [get]
 func (h *MessageHandler) LoadMessages(c *gin.Context) {
-	ctx := c.Request.Context()
+	ctx := context.WithValue(c.Request.Context(), types.HistoryPageContextKey, true)
 
 	logger.Info(ctx, "Start loading messages")
 

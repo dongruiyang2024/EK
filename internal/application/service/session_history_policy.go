@@ -47,6 +47,7 @@ func visibleHistory(ctx context.Context, rows []*types.Message) ([]*types.Messag
 	if err != nil {
 		return nil, err
 	}
+	page := ctx.Value(types.HistoryPageContextKey) == true
 	out := make([]*types.Message, 0, len(rows))
 	for _, m := range rows {
 		if m == nil {
@@ -65,21 +66,24 @@ func visibleHistory(ctx context.Context, rows []*types.Message) ([]*types.Messag
 			continue
 		}
 		sources := m.ExecutionContext.AnswerKBIDs
-		if m.Role != "assistant" || sources == nil || !m.IsCompleted {
-			continue
-		}
-		allowed, stripLinks := true, false
-		for _, id := range *sources {
-			// A legacy KB with no member rule has no verifiable replay grant.
-			if id == "" || rights[id]&access.Ask == 0 {
-				allowed = false
-				break
-			}
-			if rights[id]&access.Download == 0 {
-				stripLinks = true
+		allowed, stripLinks := m.Role == "assistant" && sources != nil && m.IsCompleted, false
+		if allowed {
+			for _, id := range *sources {
+				if id == "" || rights[id]&access.Ask == 0 {
+					allowed = false
+					break
+				}
+				if rights[id]&access.Download == 0 {
+					stripLinks = true
+				}
 			}
 		}
 		if !allowed {
+			// Keep the cursor and page length without copying any answer fields.
+			// Follow-up prompts, single reads and forks still omit the row entirely.
+			if page {
+				out = append(out, &types.Message{ID: m.ID, CreatedAt: m.CreatedAt, Role: "assistant", IsCompleted: true, HistoryRestricted: true})
+			}
 			continue
 		}
 		view.KnowledgeReferences = make(types.References, 0, len(m.KnowledgeReferences))
@@ -99,7 +103,7 @@ func visibleHistory(ctx context.Context, rows []*types.Message) ([]*types.Messag
 			case rights[id]&access.Download == 0:
 				view.KnowledgeReferences = append(view.KnowledgeReferences, textReference(ref))
 			default:
-				view.KnowledgeReferences = append(view.KnowledgeReferences, ref)
+				view.KnowledgeReferences = append(view.KnowledgeReferences, scopedImageEvidence(ref))
 			}
 		}
 		if stripLinks {

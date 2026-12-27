@@ -101,7 +101,7 @@ func CaptureImageEvidence(r *types.SearchResult) {
 		url = strings.TrimSpace(infos[0].OriginalURL)
 	}
 	if url != "" {
-		r.MatchedImages = []types.MatchedImage{{ChunkID: r.ID, KnowledgeBaseID: r.KnowledgeBaseID, URL: url}}
+		r.MatchedImages = []types.MatchedImage{{ChunkID: r.ID, KnowledgeID: r.KnowledgeID, KnowledgeBaseID: r.KnowledgeBaseID, URL: url}}
 	}
 }
 

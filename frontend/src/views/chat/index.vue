@@ -105,7 +105,7 @@
                     -->
                         <div v-for="(session, index) in messagesList"
                             :key="session.id || `${session.role}-${session.created_at}-${index}`" class="msg-item-wrapper"
-                            :class="{ 'is-steer-prefix': session.steerForked, 'is-empty-segment': session.role === 'assistant' && !shouldRenderAssistantMessage(session) }">
+                            :class="{ 'is-steer-prefix': session.steerForked, 'is-empty-segment': session.role === 'assistant' && !session.history_restricted && !shouldRenderAssistantMessage(session) }">
                             <MessageTimestamp v-if="shouldShowConversationTimestamp(messagesList, index)"
                                 :value="session.created_at" />
 
@@ -125,7 +125,8 @@
                                     @rewind="handleRewind">
                                 </usermsg>
                             </div>
-                            <div v-if="session.role == 'assistant' && shouldRenderAssistantMessage(session)"
+                            <div v-if="session.history_restricted" class="history-restricted">{{ t('chat.restrictedHistory') }}</div>
+                            <div v-else-if="session.role == 'assistant' && shouldRenderAssistantMessage(session)"
                                 class="message-row"
                                 :data-message-id="session.id || undefined">
                                 <botmsg :content="session.content" :session="session" :session-id="session_id"
@@ -2194,6 +2195,12 @@ onBeforeRouteUpdate((to, from, next) => {
         contain: layout style;
         &.is-empty-segment { display: none; }
         &.is-steer-prefix { margin-bottom: -4px; }
+    }
+
+    .history-restricted {
+        color: var(--td-text-color-secondary);
+        font-size: 13px;
+        padding: 8px 0 16px;
     }
 
     .message-row {

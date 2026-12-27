@@ -150,6 +150,7 @@ func (st SearchTargets) ContainsKB(kbID string) bool {
 // MatchedImage retains an image vector hit's identity before context expansion
 // replaces ImageInfo with all images in a surrounding text chunk.
 type MatchedImage struct {
+	KnowledgeID     string `json:"knowledge_id,omitempty"`
 	ChunkID         string `json:"chunk_id"`
 	KnowledgeBaseID string `json:"knowledge_base_id"`
 	URL             string `json:"url"`

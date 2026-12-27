@@ -4,6 +4,8 @@ package types
 type ContextKey string
 
 const (
+	// HistoryPageContextKey requests placeholders only on paged conversation reads.
+	HistoryPageContextKey ContextKey = "HistoryPage"
 	// TenantIDContextKey scopes execution (repository/model queries).
 	TenantIDContextKey ContextKey = "TenantID"
 	// CallerContextKey captures the authenticated resource caller.

@@ -80,3 +80,41 @@ func TestKBPolicyForkAndSharedScope(t *testing.T) {
 	require.ErrorIs(t, err, access.ErrForbidden)
 	require.ErrorIs(t, s.AgentQA(ctx, req, nil), access.ErrForbidden)
 }
+
+func TestKBPolicyHistoryPageHidesPayloadAndRetainsCursor(t *testing.T) {
+	t.Setenv("EK_KB_PERMISSIONS_PREVIEW", "true")
+	ctx := qaPolicyContext(searchDocumentPolicy{"allowed": access.Ask | access.Download | access.Read, "revoked": access.Read})
+	legacy := &types.Message{ID: "old", Role: "assistant", Content: "private", IsCompleted: true}
+	denied := *legacy
+	denied.ID = "d"
+	denied.ExecutionContext.AnswerKBIDs = &[]string{"revoked"}
+	allowed := *legacy
+	allowed.ID = "a"
+	allowed.Content = "ok"
+	allowed.ExecutionContext.AnswerKBIDs = &[]string{"allowed"}
+	allowed.KnowledgeReferences = types.References{{KnowledgeBaseID: "allowed", KnowledgeID: "doc", MatchedImages: []types.MatchedImage{
+		{KnowledgeBaseID: "allowed", KnowledgeID: "doc", URL: "ok"},
+		{KnowledgeBaseID: "revoked", KnowledgeID: "doc", URL: "private"},
+		{KnowledgeBaseID: "allowed", KnowledgeID: "other", URL: "private"},
+		{KnowledgeBaseID: "allowed", URL: "private"},
+	}}}
+	rows := []*types.Message{legacy, &denied, &allowed}
+	page, err := visibleHistory(context.WithValue(ctx, types.HistoryPageContextKey, true), rows)
+	require.NoError(t, err)
+	require.Len(t, page, len(rows))
+	for i := range 2 {
+		require.True(t, page[i].HistoryRestricted)
+		require.Equal(t, rows[i].ID, page[i].ID)
+		require.Equal(t, rows[i].CreatedAt, page[i].CreatedAt)
+		require.Nil(t, page[i].ExecutionContext.AnswerKBIDs)
+	}
+	require.Len(t, page[2].KnowledgeReferences[0].MatchedImages, 1)
+	require.Len(t, allowed.KnowledgeReferences[0].MatchedImages, 4)
+	data, err := json.Marshal(page)
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "private")
+	prompt, err := visibleHistory(ctx, rows)
+	require.NoError(t, err)
+	require.Len(t, prompt, 1)
+	require.Equal(t, "a", prompt[0].ID)
+}

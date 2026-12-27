@@ -4316,6 +4316,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: 'Answer hidden because its sources could not be verified or your access changed.',
     memoryUsedCount: 'Used {count} memories',
     memoryForget: 'Delete this memory',
     memoryForgotten: 'Memory deleted',

@@ -472,6 +472,7 @@ func (m *MentionedItems) Scan(value interface{}) error {
 // Each message belongs to a conversation session and can be from either user or system
 // Messages can contain references to knowledge chunks used to generate responses
 type Message struct {
+	HistoryRestricted bool `json:"history_restricted,omitempty" gorm:"-"`
 	// Unique identifier for the message
 	ID string `json:"id"                    gorm:"type:varchar(36);primaryKey" extensions:"x-agent=message_id,x-agent-response"`
 	// ID of the session this message belongs to

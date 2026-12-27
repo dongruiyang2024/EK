@@ -4679,6 +4679,7 @@ export default {
     }
   },
   chat: {
+    restrictedHistory: '来源无法核实或访问权限已变更，此回答已隐藏。',
     memoryUsedCount: '本次使用了 {count} 条记忆',
     memoryForget: '删除这条记忆',
     memoryForgotten: '已删除这条记忆',

@@ -69,6 +69,8 @@ func checkQAStage(ctx context.Context, cm *types.ChatManage, stage types.EventTy
 		if !qaHitInScope(cm.SearchTargets, hit) {
 			return false, denied
 		}
+		hit = scopedImageEvidence(hit)
+		hits[i] = hit
 		for _, source := range hit.CitationSources {
 			if source == nil || source.KnowledgeBaseID != hit.KnowledgeBaseID || source.KnowledgeID != hit.KnowledgeID {
 				return false, denied
@@ -101,6 +103,22 @@ func checkQAStage(ctx context.Context, cm *types.ChatManage, stage types.EventTy
 		}
 	}
 	return restricted, nil
+}
+
+// Old merged references can contain images from a different document.
+// Keep only evidence with a verifiable owner, without editing the stored row.
+func scopedImageEvidence(hit *types.SearchResult) *types.SearchResult {
+	if len(hit.MatchedImages) == 0 {
+		return hit
+	}
+	view := *hit
+	view.MatchedImages = nil
+	for _, image := range hit.MatchedImages {
+		if image.KnowledgeBaseID != "" && image.KnowledgeID != "" && image.KnowledgeBaseID == hit.KnowledgeBaseID && image.KnowledgeID == hit.KnowledgeID {
+			view.MatchedImages = append(view.MatchedImages, image)
+		}
+	}
+	return &view
 }
 
 // Keep the parsed passage and document identity. Skip storage metadata,
@@ -155,6 +173,7 @@ func checkDirectHits(ctx context.Context, targets types.SearchTargets, hits []*t
 		if hit == nil || !qaHitInScope(targets, hit) {
 			return apperrors.NewForbiddenError("无法访问检索结果")
 		}
+		hits[i] = scopedImageEvidence(hit)
 		if value, managed := rights[hit.KnowledgeBaseID]; managed {
 			if value&access.Read == 0 {
 				return apperrors.NewForbiddenError("无法访问检索结果")

@@ -184,6 +184,13 @@ func getSearchResultFromHistory(chatManage *types.ChatManage) []*types.SearchRes
 	return nil
 }
 
+func inheritImageEvidence(kept, dropped *types.SearchResult) {
+	if access.KBPolicyPreviewEnabled() && (kept.KnowledgeBaseID == "" || kept.KnowledgeID == "" || kept.KnowledgeBaseID != dropped.KnowledgeBaseID || kept.KnowledgeID != dropped.KnowledgeID) {
+		return
+	}
+	searchutil.InheritImageEvidence(kept, dropped)
+}
+
 func removeDuplicateResults(results []*types.SearchResult) []*types.SearchResult {
 	seen := make(map[string]bool)
 	contentSig := make(map[string]*types.SearchResult) // sig -> first chunk
@@ -202,7 +209,7 @@ func removeDuplicateResults(results []*types.SearchResult) []*types.SearchResult
 				logger.Debugf(context.Background(),
 					"Dedup: chunk %s removed due to content signature (dup of %s, sig prefix: %.50s...)",
 					r.ID, firstChunk.ID, sig)
-				searchutil.InheritImageEvidence(firstChunk, r)
+				inheritImageEvidence(firstChunk, r)
 				continue
 			}
 			contentSig[sig] = r
@@ -308,7 +315,7 @@ func removePartialOverlaps(ctx context.Context, results []*types.SearchResult) [
 			if victim == i {
 				keptIdx = j
 			}
-			searchutil.InheritImageEvidence(entries[keptIdx].result, entries[victim].result)
+			inheritImageEvidence(entries[keptIdx].result, entries[victim].result)
 			pipelineInfo(ctx, "Merge", "partial_overlap_drop", map[string]interface{}{
 				"kept_id":    entries[keptIdx].result.ID,
 				"dropped_id": entries[victim].result.ID,
