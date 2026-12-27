@@ -1,0 +1,128 @@
+# Run from a dedicated per-customer directory with its own .env and files/.
+services:
+  frontend:
+    image: ek/standard-ui:2673b4c9
+    pull_policy: never
+    ports: ["127.0.0.1:${FRONTEND_PORT:-8088}:80"]
+    environment:
+      APP_HOST: app
+      APP_PORT: "8080"
+      APP_SCHEME: http
+      MAX_FILE_SIZE_MB: "50"
+      MAX_SKILL_BUNDLE_SIZE_MB: "256"
+      DEFAULT_LOCALE: zh-CN
+    depends_on:
+      app: {condition: service_healthy}
+    networks: [edge]
+    restart: unless-stopped
+  app:
+    image: ek/standard-app:2673b4c9
+    pull_policy: never
+    environment:
+      EK_STANDARD: "true"
+      EK_GATEWAY_URL: "${EK_GATEWAY_URL:?required}"
+      EK_DEPLOYMENT_TOKEN: "${EK_DEPLOYMENT_TOKEN:?required}"
+      EK_CHAT_MODEL: "${EK_CHAT_MODEL:?required}"
+      EK_EMBEDDING_MODEL: "${EK_EMBEDDING_MODEL:?required}"
+      EK_EMBEDDING_DIMENSION: "${EK_EMBEDDING_DIMENSION:?required}"
+      SYSTEM_AES_KEY: "${SYSTEM_AES_KEY:?required}"
+      SYSTEM_SIGNING_KEY: "${SYSTEM_SIGNING_KEY:?required}"
+      JWT_SECRET: "${JWT_SECRET:?required}"
+      GRPC_AUTH_TOKEN: "${GRPC_AUTH_TOKEN:?required}"
+      WEKNORA_BOOTSTRAP_SYSTEM_ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
+      DISABLE_REGISTRATION: "${DISABLE_REGISTRATION:-true}"
+      WEKNORA_TENANT_ENABLE_RBAC: "true"
+      WEKNORA_TENANT_AUTO_CREATE_API_KEY: "false"
+      WEKNORA_TENANT_SELF_SERVICE_CREATION_ENABLED: "false"
+      WEKNORA_SANDBOX_DOCKER_ENABLED: "false"
+      LANGFUSE_ENABLED: "false"
+      LLM_DEBUG_LOG: "false"
+      LOG_LEVEL: warn
+      GIN_MODE: release
+      TZ: Asia/Shanghai
+      AUTO_MIGRATE: "true"
+      DB_DRIVER: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ek
+      DB_USER: ek
+      DB_PASSWORD: "${DB_PASSWORD:?required}"
+      RETRIEVE_DRIVER: postgres
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?required}"
+      REDIS_DB: "0"
+      DOCREADER_ADDR: docreader:50051
+      DOCREADER_TRANSPORT: grpc
+      STORAGE_TYPE: local
+      STORAGE_ALLOW_LIST: local
+      LOCAL_STORAGE_BASE_DIR: /data/files
+      MAX_FILE_SIZE_MB: "50"
+    volumes:
+      - ./files:/data/files
+      - reader-tmp:/tmp/docreader:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      docreader: {condition: service_healthy}
+    networks: [edge, private]
+    restart: unless-stopped
+  docreader:
+    image: ek/standard-reader:2673b4c9
+    pull_policy: never
+    environment:
+      GRPC_AUTH_TOKEN: "${GRPC_AUTH_TOKEN:?required}"
+      DOCREADER_IMAGE_OUTPUT_DIR: /tmp/docreader
+      LOG_LEVEL: WARNING
+      TZ: Asia/Shanghai
+      MAX_FILE_SIZE_MB: "50"
+    volumes: ["reader-tmp:/tmp/docreader"]
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=localhost:50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks: [private]
+    restart: unless-stopped
+  postgres:
+    image: paradedb/paradedb:v0.25.11-pg17
+    pull_policy: never
+    environment:
+      POSTGRES_DB: ek
+      POSTGRES_USER: ek
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?required}"
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ek", "-d", "ek"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [private]
+    restart: unless-stopped
+    stop_grace_period: 1m
+  redis:
+    image: redis:7.0.15-alpine
+    pull_policy: never
+    environment:
+      REDISCLI_AUTH: "${REDIS_PASSWORD:?required}"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?required}"]
+    volumes: ["queue:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 15
+    networks: [private]
+    restart: unless-stopped
+networks:
+  edge: {}
+  private: {internal: true}
+volumes:
+  database: {}
+  queue: {}
+  reader-tmp: {}
