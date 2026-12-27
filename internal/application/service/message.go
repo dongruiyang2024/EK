@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -126,7 +127,18 @@ func (s *messageService) GetMessage(ctx context.Context, sessionID string, messa
 	}
 
 	logger.Info(ctx, "Message retrieved successfully")
-	return s.clarifyReadArtifactVersions(ctx, sessionID, []*types.Message{message})[0], nil
+	// StopSession needs the identity of a running turn. Never replay its partial output.
+	if access.KBPolicyPreviewEnabled() && message != nil && message.Role == "assistant" && !message.IsCompleted {
+		return &types.Message{ID: message.ID, SessionID: message.SessionID, RequestID: message.RequestID, Role: message.Role}, nil
+	}
+	rows, err := visibleHistory(ctx, s.clarifyReadArtifactVersions(ctx, sessionID, []*types.Message{message}))
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, access.ErrForbidden
+	}
+	return rows[0], nil
 }
 
 // GetMessagesBySession retrieves paginated messages for a specific session
@@ -156,7 +168,7 @@ func (s *messageService) GetMessagesBySession(ctx context.Context,
 	}
 
 	logger.Infof(ctx, "Retrieved %d messages successfully", len(messages))
-	return s.clarifyReadArtifactVersions(ctx, sessionID, messages), nil
+	return visibleHistory(ctx, s.clarifyReadArtifactVersions(ctx, sessionID, messages))
 }
 
 // GetRecentMessagesBySession retrieves the most recent messages from a session
@@ -189,7 +201,7 @@ func (s *messageService) GetRecentMessagesBySession(ctx context.Context,
 	}
 
 	logger.Infof(ctx, "Retrieved %d recent messages successfully", len(messages))
-	return s.clarifyReadArtifactVersions(ctx, sessionID, messages), nil
+	return visibleHistory(ctx, s.clarifyReadArtifactVersions(ctx, sessionID, messages))
 }
 
 // GetMessagesBySessionBeforeTime retrieves messages sent before a specific time
@@ -223,7 +235,7 @@ func (s *messageService) GetMessagesBySessionBeforeTime(ctx context.Context,
 	}
 
 	logger.Infof(ctx, "Retrieved %d messages before time successfully", len(messages))
-	return s.clarifyReadArtifactVersions(ctx, sessionID, messages), nil
+	return visibleHistory(ctx, s.clarifyReadArtifactVersions(ctx, sessionID, messages))
 }
 
 // UpdateMessage updates an existing message's content or metadata
@@ -373,6 +385,9 @@ func (s *messageService) getRetrievalConfig(ctx context.Context) *types.Retrieva
 // then links the message to the Knowledge entry via the knowledge_id field.
 // The KB ID is read from the tenant's ChatHistoryConfig — if not configured, indexing is skipped.
 func (s *messageService) IndexMessageToKB(ctx context.Context, userQuery string, assistantAnswer string, messageID string, sessionID string) {
+	if access.KBPolicyPreviewEnabled() {
+		return
+	}
 	// Strip thinking content (<think>...</think>) before indexing to avoid
 	// polluting the knowledge base with intermediate reasoning that would
 	// degrade retrieval quality.
@@ -588,6 +603,9 @@ func normalizeArtifactFileTypes(in []string) []string {
 // SearchMessages searches messages by keyword and/or vector similarity across all sessions of the current tenant.
 // Vector search is delegated to the chat history knowledge base's HybridSearch (configured via ChatHistoryConfig).
 func (s *messageService) SearchMessages(ctx context.Context, params *types.MessageSearchParams) (*types.MessageSearchResult, error) {
+	if access.KBPolicyPreviewEnabled() {
+		return nil, access.ErrForbidden
+	}
 	logger.Infof(ctx, "Start searching messages, query: %s, mode: %s",
 		secutils.SanitizeForLog(params.Query), secutils.SanitizeForLog(string(params.Mode)))
 

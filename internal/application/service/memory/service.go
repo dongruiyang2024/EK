@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/tracing/langfuse"
@@ -83,6 +84,9 @@ func (s *Service) workspaceConfig(ctx context.Context, tenantID uint64) *types.M
 // second return value is false whenever memory must not be used, and callers
 // on the read path treat that as "no memory" rather than as a failure.
 func (s *Service) enabledScope(ctx context.Context) (interfaces.MemoryScope, *types.MemoryConfig, bool) {
+	if access.KBPolicyPreviewEnabled() {
+		return interfaces.MemoryScope{}, nil, false
+	}
 	scope, err := ResolveScope(ctx)
 	if err != nil {
 		return scope, nil, false

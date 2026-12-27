@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/common"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/models/chat"
@@ -166,7 +167,14 @@ func loadAndProcessHistory(
 			}
 		} else {
 			h.Answer = regThinkTags.ReplaceAllString(message.Content, "")
-			h.KnowledgeReferences = message.KnowledgeReferences
+			if access.KBPolicyPreviewEnabled() {
+				if message.ExecutionContext.AnswerKBIDs == nil {
+					continue
+				}
+				h.SourceKBIDs = *message.ExecutionContext.AnswerKBIDs
+			} else {
+				h.KnowledgeReferences = message.KnowledgeReferences
+			}
 		}
 		historyMap[message.RequestID] = h
 	}

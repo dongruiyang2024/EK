@@ -204,3 +204,17 @@ func TestProtocolAnswerReplacementOnlyResetsMatchingSegment(t *testing.T) {
 	require.Equal(t, true, streams.events[2].Data["replace"])
 	require.Equal(t, "current", streams.events[2].Data["event_id"])
 }
+
+func TestKBPolicySourcesNeverEnterStream(t *testing.T) {
+	streams := &capturingStreamManager{}
+	msg := &types.Message{}
+	h := NewAgentStreamHandler(context.Background(), "s", "m", "r", 1, time.Now(), msg, streams, nil, nil, nil, nil)
+	ids := []string{"secret-kb"}
+	require.NoError(t, h.handleReferences(context.Background(), event.Event{Data: event.AgentReferencesData{
+		AnswerKBIDs: &ids, References: []*types.SearchResult{{Restricted: true, Seq: 2}},
+	}}))
+	require.Equal(t, ids, *msg.ExecutionContext.AnswerKBIDs)
+	require.Len(t, streams.events, 1)
+	require.NotContains(t, streams.events[0].Data, "answer_kb_ids")
+	require.Equal(t, &types.SearchResult{Restricted: true, Seq: 2}, searchResultFromMap(map[string]interface{}{"seq": float64(2), "restricted": true, "content": "secret"}))
+}

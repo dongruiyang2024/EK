@@ -19,6 +19,7 @@ import (
 // Contains query-answer pairs and associated knowledge references
 // Used for tracking conversation context and history
 type History struct {
+	SourceKBIDs         []string   `json:"-"`
 	Query               string     // User query text
 	Answer              string     // System response text
 	CreateAt            time.Time  // When this history entry was created
@@ -572,6 +573,8 @@ type Message struct {
 // MessageExecutionContext is a message-level snapshot of the non-secret
 // request state used by derived experiences such as follow-up suggestions.
 type MessageExecutionContext struct {
+	// nil means the source set was never verified. Empty means no KB contributed.
+	AnswerKBIDs           *[]string                 `json:"answer_kb_ids,omitempty"`
 	AgentConfigHash       string                    `json:"agent_config_hash,omitempty"`
 	QuestionSuggestions   *QuestionSuggestionConfig `json:"question_suggestions,omitempty"`
 	KnowledgeBaseIDs      []string                  `json:"knowledge_base_ids,omitempty"`

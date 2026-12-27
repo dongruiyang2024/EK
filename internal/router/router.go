@@ -153,6 +153,10 @@ func NewRouter(params RouterParams) *gin.Engine {
 			panic("document permissions require the policy repository")
 		}
 		r.Use(func(c *gin.Context) {
+			if unverifiedHistoryRoute(c.FullPath()) {
+				c.AbortWithStatusJSON(403, gin.H{"error": "当前版本未开放此功能"})
+				return
+			}
 			c.Request = c.Request.WithContext(access.WithDocumentPolicies(storageurl.WithForcedHandleMode(c.Request.Context()), params.KBPolicy))
 			c.Next()
 		})
@@ -391,4 +395,24 @@ func trustedProxies() []string {
 		}
 	}
 	return proxies
+}
+
+// Cached streams, assistant workspaces and secondary indexes cannot be
+// re-authorized passage by passage. Keep route registration intact for
+// API-key policy checks, but refuse replay and external entry points.
+func unverifiedHistoryRoute(path string) bool {
+	path = strings.TrimPrefix(path, "/api/v1")
+	for _, prefix := range []string{"/embed/", "/im/callback/", "/mcp/", "/memory/", "/artifacts", "/messages/search", "/messages/chat-history-stats", "/sessions/continue-stream/"} {
+		if strings.HasPrefix(path, prefix) {
+			return true
+		}
+	}
+	if strings.HasPrefix(path, "/sessions/") {
+		for _, segment := range []string{"/artifacts", "/suggestion", "/sandbox/", "/steer", "/rewind", "/local-browser"} {
+			if strings.Contains(path, segment) {
+				return true
+			}
+		}
+	}
+	return false
 }

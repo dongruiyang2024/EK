@@ -192,11 +192,10 @@ func (s *sessionService) KnowledgeQA(
 		ctx = types.ApplyAgentMemoryPreference(ctx, req.CustomAgent.Config.MemoryEnabled)
 	}
 
-	// Historical answers do not yet carry verifiable source permissions.
+	// Only source-checked conversation history can be reused in preview.
 	if access.KBPolicyPreviewEnabled() {
 		ctx = types.WithMemoryDisabled(ctx)
-		chatManage.MaxRounds = 0
-		chatManage.HistoryLoaded = true
+		chatManage.HistoryLoaded = chatManage.MaxRounds == 0
 		chatManage.DataAnalysisEnabled = false
 		chatManage.FallbackStrategy = types.FallbackStrategyFixed
 	}
@@ -1114,6 +1113,10 @@ func (s *sessionService) handleFallbackResponse(ctx context.Context, chatManage 
 
 // handleFixedFallback handles fixed fallback response
 func (s *sessionService) handleFixedFallback(ctx context.Context, chatManage *types.ChatManage) {
+	if access.KBPolicyPreviewEnabled() {
+		chatManage.MergeResult = nil
+		emitKnowledgeReferencesEvent(ctx, chatManage)
+	}
 	fallbackContent := chatManage.FallbackResponse
 	chatManage.ChatResponse = &types.ChatResponse{Content: fallbackContent}
 	s.emitFallbackAnswer(ctx, chatManage, fallbackContent)
@@ -1388,7 +1391,7 @@ func (s *sessionService) consumeFallbackStream(
 // Must run before CHAT_COMPLETION_STREAM so the event arrives while the
 // connection is still open (complete closes the stream).
 func emitKnowledgeReferencesEvent(ctx context.Context, chatManage *types.ChatManage) {
-	if chatManage == nil || chatManage.EventBus == nil || len(chatManage.MergeResult) == 0 {
+	if chatManage == nil || chatManage.EventBus == nil || (len(chatManage.MergeResult) == 0 && !access.KBPolicyPreviewEnabled()) {
 		return
 	}
 	logger.Infof(ctx, "Emitting references event with %d results (pre-answer)", len(chatManage.MergeResult))
@@ -1397,7 +1400,8 @@ func emitKnowledgeReferencesEvent(ctx context.Context, chatManage *types.ChatMan
 		Type:      types.EventType(event.EventAgentReferences),
 		SessionID: chatManage.SessionID,
 		Data: event.AgentReferencesData{
-			References: publicQAReferences(chatManage.MergeResult),
+			AnswerKBIDs: answerSources(chatManage),
+			References:  publicQAReferences(chatManage.MergeResult),
 		},
 	}); err != nil {
 		logger.Errorf(ctx, "Failed to emit references event: %v", err)

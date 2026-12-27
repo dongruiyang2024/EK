@@ -467,7 +467,11 @@ func getFloat64(m map[string]interface{}, key string) float64 {
 // searchResultFromMap rebuilds a *types.SearchResult from a map that went
 // through JSON/Redis serialization, preserving all fields including metadata.
 func searchResultFromMap(refMap map[string]interface{}) *types.SearchResult {
+	if refMap["restricted"] == true {
+		return &types.SearchResult{Restricted: true, Seq: int(getFloat64(refMap, "seq"))}
+	}
 	sr := &types.SearchResult{
+		TextOnly:                refMap["text_only"] == true,
 		ID:                      getString(refMap, "id"),
 		Content:                 getString(refMap, "content"),
 		KnowledgeID:             getString(refMap, "knowledge_id"),

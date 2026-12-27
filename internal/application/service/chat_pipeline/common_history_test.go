@@ -35,3 +35,26 @@ func TestLoadAndProcessHistoryKeepsImageOnlyTurn(t *testing.T) {
 	assert.Equal(t, types.UploadOnlyQuestion("zh-CN"), history[0].Query)
 	assert.Equal(t, "a cat", history[0].Answer)
 }
+
+func TestKBPolicyHistoryDoesNotExpandFollowupScope(t *testing.T) {
+	t.Setenv("EK_KB_PERMISSIONS_PREVIEW", "true")
+	ids := []string{"a"}
+	stub := &recentMessagesStub{messages: []*types.Message{
+		{RequestID: "one", Role: "user", Content: "first"},
+		{RequestID: "one", Role: "assistant", Content: "answer", ExecutionContext: types.MessageExecutionContext{AnswerKBIDs: &ids}, KnowledgeReferences: types.References{{Content: "old excerpt"}}},
+	}}
+	p := &PluginLoadHistory{messageService: stub}
+	cm := &types.ChatManage{}
+	cm.MaxRounds = 3
+	for _, id := range []string{"b", "a"} {
+		cm.SearchTargets = types.SearchTargets{{KnowledgeBaseID: id}}
+		require.Nil(t, p.OnEvent(context.Background(), types.LOAD_HISTORY, cm, func() *PluginError { return nil }))
+		if id == "b" {
+			require.Empty(t, cm.History)
+		} else {
+			require.Len(t, cm.History, 1)
+			require.Empty(t, cm.History[0].KnowledgeReferences)
+			require.Equal(t, ids, cm.History[0].SourceKBIDs)
+		}
+	}
+}

@@ -3,6 +3,7 @@ package chatpipeline
 import (
 	"context"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/Tencent/WeKnora/internal/types/interfaces"
@@ -53,6 +54,9 @@ func (p *PluginLoadHistory) OnEvent(ctx context.Context,
 
 	historyList, err := loadAndProcessHistory(ctx, p.messageService, chatManage.SessionID, maxRounds, maxRounds*2+10)
 	if err != nil {
+		if access.KBPolicyPreviewEnabled() {
+			return ErrGetHistory.WithError(err)
+		}
 		pipelineWarn(ctx, "LoadHistory", "history_fetch", map[string]interface{}{
 			"session_id": chatManage.SessionID,
 			"error":      err.Error(),
@@ -60,6 +64,23 @@ func (p *PluginLoadHistory) OnEvent(ctx context.Context,
 		return next()
 	}
 
+	if access.KBPolicyPreviewEnabled() {
+		// Scope a follow-up to this turn's selection, including shared assistants.
+		filtered := historyList[:0]
+		for _, h := range historyList {
+			allowed := true
+			for _, id := range h.SourceKBIDs {
+				if !chatManage.SearchTargets.ContainsKB(id) {
+					allowed = false
+					break
+				}
+			}
+			if allowed {
+				filtered = append(filtered, h)
+			}
+		}
+		historyList = filtered
+	}
 	chatManage.History = historyList
 	chatManage.HistoryLoaded = true
 

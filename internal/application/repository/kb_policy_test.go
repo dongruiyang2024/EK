@@ -241,3 +241,25 @@ func TestKBPolicyTransferAudience(t *testing.T) {
 	require.NoError(t, store.Update(ctx, "target", policyChange(3, "4", "fixed", access.Read|access.Download)))
 	check(false)
 }
+
+func TestKBPolicyReviewedLegacyImport(t *testing.T) {
+	db := policyTestDB(t)
+	require.NoError(t, db.Create(&types.KnowledgeBase{ID: "old", TenantID: 1, CreatorID: "a", Name: "old"}).Error)
+	require.NoError(t, db.Create(&types.KnowledgeBase{ID: "unknown", TenantID: 1, Name: "unknown"}).Error)
+	require.NoError(t, db.Exec("CREATE TEMP TABLE ek_review(tenant_id BIGINT,kb_id VARCHAR(36) PRIMARY KEY,manager_id BIGINT)").Error)
+	require.NoError(t, db.Exec("INSERT INTO ek_review VALUES(1,'kb',2),(1,'old',1),(1,'unknown',5)").Error)
+	script, err := os.ReadFile("../../../deploy/standard/permissions-import.sql")
+	require.NoError(t, err)
+	for i := 0; i < 2; i++ {
+		require.NoError(t, db.Exec(string(script)).Error)
+	}
+	store := NewKBPolicyRepository(db)
+	rights, err := store.DocumentRights(policyActor("a"), []string{"old", "unknown", "kb"})
+	require.NoError(t, err)
+	require.Equal(t, access.Manage, rights["old"])
+	require.NotContains(t, rights, "unknown")
+	require.Equal(t, access.AllRights, rights["kb"])
+	other, err := store.DocumentRights(policyActor("b"), []string{"old"})
+	require.NoError(t, err)
+	require.Zero(t, other["old"])
+}

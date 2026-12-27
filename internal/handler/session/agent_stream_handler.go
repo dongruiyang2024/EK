@@ -477,6 +477,12 @@ func (h *AgentStreamHandler) handleReferences(ctx context.Context, evt event.Eve
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	if data.AnswerKBIDs != nil {
+		h.assistantMessage.ExecutionContext.AnswerKBIDs = data.AnswerKBIDs
+		if refs, ok := data.References.([]*types.SearchResult); ok && len(refs) == 0 {
+			return nil
+		}
+	}
 	// Extract knowledge references
 	// Try to cast directly to []*types.SearchResult first
 	if searchResults, ok := data.References.([]*types.SearchResult); ok {

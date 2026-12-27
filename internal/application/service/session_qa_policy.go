@@ -52,6 +52,13 @@ func checkQAStage(ctx context.Context, cm *types.ChatManage, stage types.EventTy
 			restricted = true
 		}
 	}
+	for _, h := range cm.History {
+		for _, id := range h.SourceKBIDs {
+			if !cm.SearchTargets.ContainsKB(id) || rights[id]&access.Ask == 0 {
+				return false, denied
+			}
+		}
+	}
 	for i, hit := range hits {
 		if hit == nil {
 			return false, denied

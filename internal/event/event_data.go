@@ -198,8 +198,9 @@ type AgentToolResultData struct {
 
 // AgentReferencesData represents knowledge references data
 type AgentReferencesData struct {
-	References interface{} `json:"references"` // []*types.SearchResult
-	Iteration  int         `json:"iteration"`
+	AnswerKBIDs *[]string   `json:"-"`
+	References  interface{} `json:"references"` // []*types.SearchResult
+	Iteration   int         `json:"iteration"`
 }
 
 // MemoryRecalledData carries the long-term memories injected into this turn.

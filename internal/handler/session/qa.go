@@ -1071,6 +1071,10 @@ func (h *Handler) AgentQA(c *gin.Context) {
 			agentModeEnabled, reqCtx.customAgent.Config.AgentMode)
 	}
 
+	if agentModeEnabled && access.KBPolicyPreviewEnabled() {
+		c.Error(errors.NewForbiddenError("当前仅支持快速问答"))
+		return
+	}
 	// Sanity gate: agent mode requires a resolved CustomAgent. If we got
 	// here with agent_enabled=true but agent_id missing/unresolvable, the
 	// AgentQA service will fail deep inside the async goroutine with a
@@ -2155,6 +2159,9 @@ func (h *Handler) completeAssistantMessage(
 		return err
 	}
 
+	if access.KBPolicyPreviewEnabled() {
+		return nil
+	}
 	// Asynchronously index the Q&A pair into the chat history knowledge base for vector search.
 	// Use WithoutCancel so the goroutine survives after the HTTP request context is done.
 	bgCtx := context.WithoutCancel(ctx)

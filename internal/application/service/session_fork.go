@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tencent/WeKnora/internal/application/access"
 	apperrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/sandbox"
@@ -238,6 +239,16 @@ func (s *SessionForkService) Fork(
 		return nil, fmt.Errorf("session fork: load history: %w", err)
 	}
 	history = historyThroughForkPoint(history, forkPoint)
+	if access.KBPolicyPreviewEnabled() {
+		visible, checkErr := visibleHistory(ctx, history)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		if len(visible) != len(history) {
+			return nil, ErrForkMessageNotFound
+		}
+		history = visible
+	}
 
 	workCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), forkSnapshotTimeout)
 	defer cancel()
