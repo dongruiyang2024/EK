@@ -146,6 +146,10 @@
           <SystemInfo />
         </div>
 
+        <div v-if="currentSection === 'ek-account' && canSeeSection('ek-account')" class="section">
+          <EnterpriseAccount />
+        </div>
+
         <!-- 系统管理员可见的全局运行时设置 -->
         <div v-if="currentSection === 'system-global'" class="section">
           <SystemSettings />
@@ -204,6 +208,7 @@ import { useI18n } from 'vue-i18n'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useModalShell } from '@/composables/useModalShell'
 import SettingsModalShell from '@/components/SettingsModalShell.vue'
+import EnterpriseAccount from './EnterpriseAccount.vue'
 import SystemInfo from './SystemInfo.vue'
 import TenantInfo from './TenantInfo.vue'
 import UserProfile from './UserProfile.vue'
@@ -332,6 +337,7 @@ const canSeeSection = (key: string): boolean => {
     if (authStore.canAccessAllTenants) return true
     return authStore.hasRole(min)
   }
+  if (key === 'ek-account') return authStore.isSystemAdmin && !!deploymentCapabilities.capabilities['settings.ek_account']?.supported
   if (SYSTEM_ADMIN_SECTIONS.has(key)) {
     return authStore.isSystemAdmin
   }
@@ -364,6 +370,7 @@ const navItems = computed(() => {
     { key: 'storage', icon: 'cloud', label: t('settings.storageEngine') },
     { key: 'sandbox', icon: 'code', label: t('settings.sandbox.title') },
     { key: 'system', icon: 'info-circle', label: t('settings.versionInfo') },
+    { key: 'ek-account', icon: 'wallet', label: '企业账户' },
     { key: 'system-global', icon: 'server', label: t('settings.system') },
     { key: 'model-catalog', icon: 'control-platform', label: t('modelCatalog.title') },
     { key: 'runtime-queues', icon: 'queue', label: t('settings.taskQueue') },
@@ -428,7 +435,7 @@ const navGroups = computed<NavGroup[]>(() => {
     {
       key: 'system_administration',
       label: t('settings.navGroups.systemAdministration'),
-      items: pickItems(['system-global', 'model-catalog', 'runtime-queues', 'platform-api-keys', 'system-audit-log']),
+      items: pickItems(['ek-account', 'system-global', 'model-catalog', 'runtime-queues', 'platform-api-keys', 'system-audit-log']),
     },
     {
       key: 'platform',
@@ -488,7 +495,7 @@ const handleClose = () => {
   // 如果当前路由是设置页，返回上一页
   if (route.path === '/platform/settings') {
     const sec = route.query.section
-    if (sec === 'model-catalog' || sec === 'system-global' || sec === 'runtime-queues' || sec === 'platform-api-keys' || sec === 'system-audit-log') {
+    if (sec === 'ek-account' || sec === 'model-catalog' || sec === 'system-global' || sec === 'runtime-queues' || sec === 'platform-api-keys' || sec === 'system-audit-log') {
       router.push('/platform/knowledge-bases')
     } else {
       router.back()

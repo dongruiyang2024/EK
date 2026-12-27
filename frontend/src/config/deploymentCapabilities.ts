@@ -5,6 +5,7 @@ export const DEPLOYMENT_CAPABILITY_KEYS = [
   'integrations.embed',
   'integrations.api',
   'integrations.mcpserver',
+  'settings.ek_account',
   'settings.mcp',
   'settings.websearch',
   'settings.vectorstore',

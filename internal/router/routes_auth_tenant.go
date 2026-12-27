@@ -297,6 +297,7 @@ func RegisterSystemAdminRoutes(
 	{
 		// Catalog mutation is reserved to authenticated system-admin users.
 		// API keys remain default-denied by the API-key gate.
+		adminRoutes.GET("/ek/account", handler.EKAccount)
 		adminRoutes.GET("/model-catalog", handler.GetModelCatalog)
 		adminRoutes.POST("/model-catalog/preview", handler.PreviewModelCatalog)
 		adminRoutes.PUT("/model-catalog", handler.PublishModelCatalog)

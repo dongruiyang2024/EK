@@ -47,6 +47,7 @@ export const SETTINGS_MANAGEMENT_SHORTCUT_MIN_ROLE = {
 
 export const SYSTEM_ADMIN_SETTINGS_SECTIONS = new Set([
   'system-global',
+  'ek-account',
   'model-catalog',
   'runtime-queues',
   'platform-api-keys',

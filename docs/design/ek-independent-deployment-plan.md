@@ -142,3 +142,11 @@
 | 09 开始前 | 确认客户允许外发的资料、备份频率和双方责任人 | 准备无客户数据的安装与恢复演练，整理账号交接和故障处理清单。 |
 
 **开工测试。** 对照两个仓库的 `go.mod` 准备 Go 环境，先跑需求第 5 节列出的测试。网关以 `internal/repository/usage_billing_repo_integration_test.go` 的 PostgreSQL 集成测试为起点，新增企业用例，同时覆盖普通网关用户。每个阶段记录两仓版本、复现步骤、预期和实际结果。
+
+## 7. 实现与验证记录
+
+### 05 企业账户
+
+网关开发分支为 `api-product/feat/ek-enterprise-billing`，首个迁移为 `185_ek_companies.sql`。在运营后台「EK 企业账户」绑定专用 OpenAI 分组密钥 ID，每个企业单独签发凭据。重签、停用只影响后续访问，不改余额。对公入账精确到分，账本以百万分之一元存储。入账前核实收款账户、银行流水号、企业和到账时间。冲正须填原因，可用余额不足时停止并人工核对。
+
+EK 后端从环境变量读取 `EK_GATEWAY_URL` 和 `EK_DEPLOYMENT_TOKEN`。仅系统管理员可从设置的「企业账户」查账。客户侧不开放任何写账接口。网关用 `EK_TEST_PG` 指向隔离 PostgreSQL 后执行 `go test -count=1 ./internal/ekbilling`，EK 执行 `go test -run TestEKAccountAccess ./internal/handler`。已验证跨企业流水、余额回滚、凭据轮换、只读查询及重定向拒绝。未录入实际银行凭证。
