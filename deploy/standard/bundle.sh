@@ -7,7 +7,7 @@ mkdir -m 700 "$1"
 dest=$(cd "$1" && pwd -P)
 here=$(cd "$(dirname "$0")" && pwd -P)
 cd "$here/../.."
-ref=3e1de4132e1612ea1cddf3ba2eee55015bba99b9
+ref=133ed0675a96815b5fad20c748b6f804c0b88c0c
 tag=${ref:0:8}
 stage=$(mktemp -d)
 echo "构建临时目录 $stage"
