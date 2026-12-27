@@ -183,9 +183,17 @@ func Logger() gin.HandlerFunc {
 			start := time.Now()
 			c.Next()
 			// FullPath is the registered route template, never the requested URL.
-			logger.GetLogger(c.Request.Context()).WithFields(logger.Fields{
+			entry := logger.GetLogger(c.Request.Context()).WithFields(logger.Fields{
 				"ek_route": c.FullPath(), "ek_status": c.Writer.Status(), "ek_duration_ms": time.Since(start).Milliseconds(),
-			}).Info("http")
+			})
+			switch {
+			case c.Writer.Status() >= 500:
+				entry.Error("http")
+			case c.Writer.Status() >= 400:
+				entry.Warn("http")
+			default:
+				entry.Info("http")
+			}
 		}
 	}
 	return func(c *gin.Context) {

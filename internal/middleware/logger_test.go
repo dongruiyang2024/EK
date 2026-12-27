@@ -244,11 +244,11 @@ func TestEKRequestLogUsesOnlyRouteTemplate(t *testing.T) {
 	t.Cleanup(func() { l.SetOutput(out); l.SetLevel(level) })
 	var log bytes.Buffer
 	l.SetOutput(&log)
-	l.SetLevel(logrus.InfoLevel)
+	l.SetLevel(logrus.WarnLevel)
 	router := gin.New()
 	router.Use(RequestID(), Logger())
 	router.POST("/documents/:id", func(c *gin.Context) {
-		logger.Info(c.Request.Context(), "private log message")
+		logger.Warn(c.Request.Context(), "private log message")
 		body, err := io.ReadAll(c.Request.Body)
 		if err != nil || string(body) != "private input" {
 			t.Error("request body was consumed")
