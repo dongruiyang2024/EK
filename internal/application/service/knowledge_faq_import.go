@@ -135,6 +135,7 @@ func (s *knowledgeService) UpsertFAQEntries(ctx context.Context,
 
 	// 构建任务 payload
 	taskPayload := types.FAQImportPayload{
+		EKOperation: types.NewEKOperation(ctx),
 		TenantID:    tenantID,
 		TaskID:      taskID,
 		KBID:        kbID,
@@ -214,7 +215,9 @@ func (s *knowledgeService) UpsertFAQEntries(ctx context.Context,
 	logger.Infof(ctx, "FAQ import task payload size: %d bytes", len(payloadBytes))
 
 	maxRetry := 5
-	if payload.DryRun {
+	if taskPayload.EKOperation != nil && !payload.DryRun {
+		maxRetry = 0 // A paid batch cannot be replayed to recover its vectors.
+	} else if payload.DryRun {
 		maxRetry = 3 // dry run 重试次数少一些
 	}
 
@@ -1579,7 +1582,8 @@ func (s *knowledgeService) executeFAQImport(ctx context.Context, taskID string, 
 		// 索引chunks
 		indexStartTime := time.Now()
 		// 注意：如果索引失败，defer中的recovery机制会自动回滚已创建的chunks和索引数据
-		if err := s.indexFAQChunks(ctx, kb, faqKnowledge, chunks, embeddingModel, true, false); err != nil {
+		batchCtx := types.WithEKOperation(ctx, types.EKOperationFromContext(ctx), fmt.Sprintf("faq-insert-%d", i+processedCount))
+		if err := s.indexFAQChunks(batchCtx, kb, faqKnowledge, chunks, embeddingModel, true, false); err != nil {
 			return fmt.Errorf("failed to index chunks: %w", err)
 		}
 		indexDuration := time.Since(indexStartTime)
@@ -2244,6 +2248,10 @@ func (s *knowledgeService) ProcessFAQImport(ctx context.Context, t *asynq.Task) 
 		logger.Errorf(ctx, "failed to unmarshal FAQ import task payload: %v", err)
 		return fmt.Errorf("failed to unmarshal task payload: %w", err)
 	}
+	if types.EKStandardEnabled() && !payload.DryRun && payload.EKOperation == nil {
+		return fmt.Errorf("FAQ import requires a new billing operation: %w", asynq.SkipRetry)
+	}
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "faq")
 	ctx = payload.Initiator.Apply(ctx)
 	ctx = withKBActivityTask(ctx, payload.TaskID, kbActivityTrigger(ctx))
 
@@ -2681,7 +2689,8 @@ func (s *knowledgeService) executeFAQMergeOperations(
 		}
 
 		// 4. 重建索引。先删旧索引：ES v8、Qdrant 等引擎不会覆盖相同 SourceID。
-		if err := s.indexFAQChunks(ctx, kb, faqKnowledge, mergedChunks, embeddingModel, false, true); err != nil {
+		batchCtx := types.WithEKOperation(ctx, types.EKOperationFromContext(ctx), fmt.Sprintf("faq-merge-%d", batchStart))
+		if err := s.indexFAQChunks(batchCtx, kb, faqKnowledge, mergedChunks, embeddingModel, false, true); err != nil {
 			return mergedCount, fmt.Errorf("failed to re-index merged chunks: %w", err)
 		}
 

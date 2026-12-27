@@ -1564,6 +1564,7 @@ func (h *KnowledgeBaseHandler) CopyKnowledgeBase(c *gin.Context) {
 
 	// Create KB clone payload
 	payload := types.KBClonePayload{
+		EKOperation:  types.NewEKOperation(ctx),
 		TenantID:     tenantID,
 		TaskID:       taskID,
 		SourceID:     req.SourceID,

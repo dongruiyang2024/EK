@@ -115,6 +115,7 @@ const faqCreateIndexBudget = 5 * time.Second
 func (s *knowledgeService) CreateFAQEntry(ctx context.Context,
 	kbID string, payload *types.FAQEntryPayload,
 ) (*types.FAQEntry, error) {
+	ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "faq")
 	if payload == nil {
 		return nil, werrors.NewBadRequestError("请求体不能为空")
 	}
@@ -317,6 +318,7 @@ func (s *knowledgeService) GetFAQEntry(ctx context.Context,
 func (s *knowledgeService) UpdateFAQEntry(ctx context.Context,
 	kbID string, entrySeqID int64, payload *types.FAQEntryPayload,
 ) (*types.FAQEntry, error) {
+	ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "faq")
 	if payload == nil {
 		return nil, werrors.NewBadRequestError("请求体不能为空")
 	}
@@ -467,6 +469,7 @@ func (s *knowledgeService) UpdateFAQEntry(ctx context.Context,
 func (s *knowledgeService) AddSimilarQuestions(ctx context.Context,
 	kbID string, entrySeqID int64, questions []string,
 ) (*types.FAQEntry, error) {
+	ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "faq")
 	if len(questions) == 0 {
 		return nil, werrors.NewBadRequestError("相似问列表不能为空")
 	}

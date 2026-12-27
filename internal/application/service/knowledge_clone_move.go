@@ -238,6 +238,7 @@ func (s *knowledgeService) CloneKnowledgeBase(ctx context.Context, srcID, dstID 
 	}
 	if source.Type == types.KnowledgeBaseTypeFAQ {
 		p := &types.KBCloneProgress{TaskID: access.TransferTaskID(ctx), SourceID: source.ID, TargetID: target.ID}
+		ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "clone")
 		return s.cloneFAQKnowledgeBase(ctx, source, target, p, func(*types.KBCloneProgress, error, string) {})
 	}
 	if err := s.executeKnowledgeClone(ctx, source, target, nil); err != nil {
@@ -494,6 +495,10 @@ func (s *knowledgeService) ProcessKBClone(ctx context.Context, t *asynq.Task) er
 	if err != nil {
 		return err
 	}
+	if source.Type == types.KnowledgeBaseTypeFAQ && types.EKStandardEnabled() && payload.EKOperation == nil {
+		return fmt.Errorf("FAQ clone requires a new billing operation: %w", asynq.SkipRetry)
+	}
+	ctx = types.WithEKOperation(ctx, payload.EKOperation, "clone")
 	create := payload.CreateTarget || payload.TargetID == ""
 	if payload.TargetID == "" {
 		// Compatibility for tasks admitted before destination IDs were reserved at
@@ -902,7 +907,8 @@ func (s *knowledgeService) cloneFAQKnowledgeBase(
 
 		// Index in vector store using existing method
 		// This will index standard question + similar questions based on FAQConfig
-		if err := s.indexFAQChunks(ctx, dstKB, dstKnowledge, newChunks, embeddingModel, false, false); err != nil {
+		batchCtx := types.WithEKOperation(ctx, types.EKOperationFromContext(ctx), fmt.Sprintf("clone-%d", i))
+		if err := s.indexFAQChunks(batchCtx, dstKB, dstKnowledge, newChunks, embeddingModel, false, false); err != nil {
 			logger.Errorf(ctx, "Failed to index FAQ chunks: %v", err)
 			handleError(progress, err, "Failed to index FAQ entries")
 			return err

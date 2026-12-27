@@ -325,6 +325,7 @@ type DocumentProcessPayload struct {
 
 // FAQImportPayload represents the FAQ import task payload (including dry run mode)
 type FAQImportPayload struct {
+	EKOperation *EKOperation `json:"ek_operation,omitempty"`
 	TracingContext
 	TenantID    uint64            `json:"tenant_id"`
 	TaskID      string            `json:"task_id"`
@@ -405,6 +406,7 @@ type SummaryGenerationPayload struct {
 
 // KBClonePayload represents the knowledge base clone task payload
 type KBClonePayload struct {
+	EKOperation *EKOperation `json:"ek_operation,omitempty"`
 	TracingContext
 	TenantID  uint64        `json:"tenant_id"`
 	TaskID    string        `json:"task_id"`

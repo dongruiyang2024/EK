@@ -761,6 +761,7 @@ func (s *chunkService) rebuildParentContent(ctx context.Context, edited *types.C
 }
 
 func (s *chunkService) syncChunkIndex(ctx context.Context, chunk *types.Chunk) error {
+	ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "chunk")
 	kb, err := s.kbRepository.GetKnowledgeBaseByID(ctx, chunk.KnowledgeBaseID)
 	if err != nil {
 		return err

@@ -198,3 +198,22 @@ func TestEKDocumentRetry(t *testing.T) {
 		t.Fatal("new operation was not distinguished")
 	}
 }
+
+func TestEKFAQOperationSurvivesQueue(t *testing.T) {
+	ctx := setup(t)
+	op := types.NewEKOperation(ctx)
+	var faq types.FAQImportPayload
+	var clone types.KBClonePayload
+	for _, payload := range []any{types.FAQImportPayload{EKOperation: op}, types.KBClonePayload{EKOperation: op}} {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(raw, &faq); err != nil || faq.EKOperation == nil || *faq.EKOperation != *op {
+			t.Fatal("lost FAQ billing identity", err)
+		}
+		if err = json.Unmarshal(raw, &clone); err != nil || clone.EKOperation == nil || *clone.EKOperation != *op {
+			t.Fatal("lost clone billing identity", err)
+		}
+	}
+}

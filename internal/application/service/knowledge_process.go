@@ -3515,6 +3515,7 @@ func (s *knowledgeService) UpdateImageInfo(
 	}
 
 	// Update the chunk vector
+	ctx = types.WithEKOperation(ctx, types.NewEKOperation(ctx), "image")
 	err = s.updateChunkVector(ctx, chunk.KnowledgeBaseID, append(updateChunk, addChunk...))
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{
