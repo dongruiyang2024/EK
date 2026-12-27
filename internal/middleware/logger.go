@@ -179,7 +179,14 @@ func RequestID() gin.HandlerFunc {
 // Logger middleware logs request details with request ID, input and output
 func Logger() gin.HandlerFunc {
 	if types.EKStandardEnabled() {
-		return func(c *gin.Context) { c.Next() }
+		return func(c *gin.Context) {
+			start := time.Now()
+			c.Next()
+			// FullPath is the registered route template, never the requested URL.
+			logger.GetLogger(c.Request.Context()).WithFields(logger.Fields{
+				"ek_route": c.FullPath(), "ek_status": c.Writer.Status(), "ek_duration_ms": time.Since(start).Milliseconds(),
+			}).Info("http")
+		}
 	}
 	return func(c *gin.Context) {
 		start := time.Now()

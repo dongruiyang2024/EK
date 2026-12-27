@@ -95,10 +95,15 @@ func (f *CustomFormatter) Format(entry *logrus.Entry) ([]byte, error) {
 	timestamp := entry.Time.Format("2006-01-02 15:04:05.000")
 	level := strings.ToUpper(entry.Level.String())
 	// Standard deployments handle customer text in many inherited log calls.
-	// Preserve source location and server-issued correlation ID only.
+	// Only fixed routing metadata may accompany the caller and request ID.
 	if types.EKStandardEnabled() {
 		caller, _ := entry.Data["caller"].(string)
 		id, _ := entry.Data["request_id"].(string)
+		if status, ok := entry.Data["ek_status"].(int); ok {
+			route, _ := entry.Data["ek_route"].(string)
+			elapsed, _ := entry.Data["ek_duration_ms"].(int64)
+			return []byte(fmt.Sprintf("%s %s request=%q route=%q status=%d duration_ms=%d\n", timestamp, level, id, route, status, elapsed)), nil
+		}
 		return []byte(fmt.Sprintf("%s %s %s request=%q\n", timestamp, level, caller, id)), nil
 	}
 

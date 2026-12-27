@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -8,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/gin-gonic/gin"
+	"github.com/sirupsen/logrus"
 )
 
 func TestSanitizeBody(t *testing.T) {
@@ -230,5 +234,38 @@ func TestSanitizeQueryRedactsTerminalTicket(t *testing.T) {
 	}
 	if strings.Contains(got, "signature") {
 		t.Fatalf("sanitizeQuery() leaked the ticket: %q", got)
+	}
+}
+
+func TestEKRequestLogUsesOnlyRouteTemplate(t *testing.T) {
+	t.Setenv("EK_STANDARD", "true")
+	l := logger.GetLogger(context.Background()).Logger
+	out, level := l.Out, l.GetLevel()
+	t.Cleanup(func() { l.SetOutput(out); l.SetLevel(level) })
+	var log bytes.Buffer
+	l.SetOutput(&log)
+	l.SetLevel(logrus.InfoLevel)
+	router := gin.New()
+	router.Use(RequestID(), Logger())
+	router.POST("/documents/:id", func(c *gin.Context) {
+		logger.Info(c.Request.Context(), "private log message")
+		body, err := io.ReadAll(c.Request.Body)
+		if err != nil || string(body) != "private input" {
+			t.Error("request body was consumed")
+		}
+		c.String(422, "private response")
+	})
+	req := httptest.NewRequest("POST", "/documents/private?token=private", strings.NewReader("private input"))
+	req.Header.Set("X-Request-ID", "private")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	id := w.Header().Get("X-Request-ID")
+	if id == "" || strings.Contains(log.String(), "private") {
+		t.Fatal(log.String())
+	}
+	for _, field := range []string{id, "/documents/:id", "status=422", "duration_ms="} {
+		if !strings.Contains(log.String(), field) {
+			t.Fatal(log.String())
+		}
 	}
 }
