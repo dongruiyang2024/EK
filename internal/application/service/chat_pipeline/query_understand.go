@@ -130,6 +130,9 @@ func (p *PluginQueryUnderstand) OnEvent(ctx context.Context,
 		Thinking:            &thinking,
 	})
 	if err != nil {
+		if types.EKStandardEnabled() {
+			return ErrModelCall.WithError(err)
+		}
 		pipelineError(ctx, "QueryUnderstand", "model_call", map[string]interface{}{
 			"session_id": chatManage.SessionID,
 			"error":      err.Error(),

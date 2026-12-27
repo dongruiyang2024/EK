@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"context"
+
 	"io"
 	"net/url"
 	"regexp"
@@ -148,7 +149,7 @@ func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get request ID from header or generate a new one
 		requestID := c.GetHeader("X-Request-ID")
-		if requestID == "" {
+		if requestID == "" || types.EKStandardEnabled() {
 			requestID = uuid.New().String()
 		}
 		safeRequestID := secutils.SanitizeForLog(requestID)
@@ -177,6 +178,9 @@ func RequestID() gin.HandlerFunc {
 
 // Logger middleware logs request details with request ID, input and output
 func Logger() gin.HandlerFunc {
+	if types.EKStandardEnabled() {
+		return func(c *gin.Context) { c.Next() }
+	}
 	return func(c *gin.Context) {
 		start := time.Now()
 		path := c.Request.URL.Path

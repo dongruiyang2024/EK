@@ -3,6 +3,8 @@ package router
 import (
 	"net/http"
 
+	"github.com/Tencent/WeKnora/internal/types"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/Tencent/WeKnora/internal/application/access"
@@ -21,6 +23,11 @@ func RegisterModelRoutes(
 	// 模型路由组。空间级基础设施：仅完全访问（Owner）API key 可访问。
 	models := g.apiKeyGroup(r.Group("/models"), apiKeyManageModels(apiKeyFullAccess()))
 	{
+		if types.EKStandardEnabled() {
+			models.GET("", g.Viewer(), handler.ListModels)
+			models.GET("/:id", g.Viewer(), handler.GetModel)
+			return
+		}
 		// 获取模型厂商列表 — Viewer+
 		models.GET("/providers", g.Viewer(), handler.ListModelProviders)
 		models.GET("/providers/:provider", g.Viewer(), handler.GetModelProvider)
@@ -100,6 +107,9 @@ func RegisterEvaluationRoutes(r *gin.RouterGroup, handler *handler.EvaluationHan
 }
 
 func RegisterInitializationRoutes(r *gin.RouterGroup, handler *handler.InitializationHandler, g *rbacGuards) {
+	if types.EKStandardEnabled() {
+		return
+	}
 	// 初始化接口
 	// GetCurrentConfigByKB 是只读，Viewer+ 即可（KB 受限 key 可读其范围内的 KB）。
 	g.apiKeyRoute(r, http.MethodGet, "/initialization/config/:kbId",
@@ -355,6 +365,9 @@ func RegisterDataSourceRoutes(
 // management endpoints. SaveCredentials persists external SaaS keys
 // for the tenant (Admin+), Status is a low-risk readiness probe (Viewer+).
 func RegisterWeKnoraCloudRoutes(r *gin.RouterGroup, handler *handler.WeKnoraCloudHandler, g *rbacGuards) {
+	if types.EKStandardEnabled() {
+		return
+	}
 	g.apiKeyRoute(r, http.MethodPost, "/weknoracloud/credentials", apiKeyManageModels(apiKeyFullAccess()), g.Admin(), handler.SaveCredentials)
 	g.apiKeyRoute(r, http.MethodGet, "/models/weknoracloud/status", apiKeyManageModels(apiKeyFullAccess()), g.Viewer(), handler.Status)
 }

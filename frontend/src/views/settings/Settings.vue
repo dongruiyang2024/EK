@@ -337,6 +337,8 @@ const canSeeSection = (key: string): boolean => {
     if (authStore.canAccessAllTenants) return true
     return authStore.hasRole(min)
   }
+  if (deploymentCapabilities.capabilities['settings.ek_account']?.supported &&
+      ['models', 'model-catalog', 'ollama', 'weknoracloud'].includes(key)) return false
   if (key === 'ek-account') return authStore.isSystemAdmin && !!deploymentCapabilities.capabilities['settings.ek_account']?.supported
   if (SYSTEM_ADMIN_SECTIONS.has(key)) {
     return authStore.isSystemAdmin

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Tencent/WeKnora/internal/ekgateway"
 	"sort"
 	"strings"
 	"time"
@@ -121,6 +122,17 @@ func (s *knowledgeBaseService) GetRepository() interfaces.KnowledgeBaseRepositor
 func (s *knowledgeBaseService) CreateKnowledgeBase(ctx context.Context,
 	kb *types.KnowledgeBase,
 ) (*types.KnowledgeBase, error) {
+	if types.EKStandardEnabled() {
+		models, err := ekgateway.Catalog(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if (kb.EmbeddingModelID != "" && kb.EmbeddingModelID != models[1].ID) || (kb.SummaryModelID != "" && kb.SummaryModelID != models[0].ID) {
+			return nil, ekgateway.ErrRestricted
+		}
+		kb.EmbeddingModelID = models[1].ID
+		kb.SummaryModelID = models[0].ID
+	}
 	// Generate UUID and set creation timestamps
 	if kb.ID == "" {
 		kb.ID = uuid.New().String()

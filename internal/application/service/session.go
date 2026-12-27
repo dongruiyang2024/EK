@@ -936,6 +936,7 @@ func (s *sessionService) GenerateTitle(ctx context.Context,
 	chatMessages := buildSessionTitleMessages(titlePrompt, message.Content)
 
 	// Call model to generate title
+	ctx = types.WithLLMCallMetadata(ctx, "session_title", "")
 	thinking := false
 	response, err := chatModel.Chat(ctx, chatMessages, &chat.ChatOptions{
 		Temperature: 0.3,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Tencent/WeKnora/internal/ekgateway"
 	"strings"
 	"unicode/utf8"
 
@@ -99,6 +100,9 @@ func (s *modelService) resolveWeKnoraCloudCredentials(ctx context.Context, param
 // For local models, it initiates an asynchronous download process
 // Remote models are immediately set to active status
 func (s *modelService) CreateModel(ctx context.Context, model *types.Model) error {
+	if types.EKStandardEnabled() {
+		return ekgateway.ErrRestricted
+	}
 	logger.Infof(ctx, "Creating model: %s, type: %s, source: %s", model.Name, model.Type, model.Source)
 
 	// Handle remote models (e.g., OpenAI, Azure)
@@ -146,6 +150,9 @@ func (s *modelService) CreateModel(ctx context.Context, model *types.Model) erro
 // An active local model is already present, so the copy does not download it
 // again. A local model that is still downloading or failed starts a pull.
 func (s *modelService) CopyModel(ctx context.Context, sourceID, displayName string) (*types.Model, error) {
+	if types.EKStandardEnabled() {
+		return nil, ekgateway.ErrRestricted
+	}
 	sourceID = strings.TrimSpace(sourceID)
 	if sourceID == "" {
 		return nil, apperrors.NewBadRequestError("model ID cannot be empty")
@@ -249,6 +256,9 @@ func cloneModelParameters(params types.ModelParameters) (types.ModelParameters, 
 // GetModelByID retrieves a model by its ID
 // Returns an error if the model is not found or is in a non-active state
 func (s *modelService) GetModelByID(ctx context.Context, id string) (*types.Model, error) {
+	if types.EKStandardEnabled() {
+		return ekgateway.Find(ctx, id)
+	}
 	// Check if ID is empty
 	if id == "" {
 		logger.Error(ctx, "Model ID is empty")
@@ -296,6 +306,9 @@ func (s *modelService) GetModelByID(ctx context.Context, id string) (*types.Mode
 
 // ListModels returns all models belonging to the tenant
 func (s *modelService) ListModels(ctx context.Context) ([]*types.Model, error) {
+	if types.EKStandardEnabled() {
+		return ekgateway.Catalog(ctx)
+	}
 	logger.Info(ctx, "Start listing models")
 
 	tenantID := types.MustTenantIDFromContext(ctx)
@@ -316,6 +329,9 @@ func (s *modelService) ListModels(ctx context.Context) ([]*types.Model, error) {
 
 // UpdateModel updates an existing model in the repository
 func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) error {
+	if types.EKStandardEnabled() {
+		return ekgateway.ErrRestricted
+	}
 	logger.Info(ctx, "Start updating model")
 	logger.Infof(ctx, "Updating model ID: %s, name: %s", model.ID, model.Name)
 
@@ -363,6 +379,9 @@ func (s *modelService) UpdateModel(ctx context.Context, model *types.Model) erro
 func (s *modelService) UpdateModelCredentials(
 	ctx context.Context, id string, apiKey, appSecret *string,
 ) (*types.Model, error) {
+	if types.EKStandardEnabled() {
+		return nil, ekgateway.ErrRestricted
+	}
 	tenantID := types.MustTenantIDFromContext(ctx)
 	existing, err := s.repo.GetByID(ctx, tenantID, id)
 	if err != nil {
@@ -401,6 +420,9 @@ func (s *modelService) UpdateModelCredentials(
 
 // ClearModelCredential removes a single credential field. Idempotent.
 func (s *modelService) ClearModelCredential(ctx context.Context, id, field string) error {
+	if types.EKStandardEnabled() {
+		return ekgateway.ErrRestricted
+	}
 	tenantID := types.MustTenantIDFromContext(ctx)
 	existing, err := s.repo.GetByID(ctx, tenantID, id)
 	if err != nil {
@@ -444,6 +466,9 @@ func (s *modelService) ClearModelCredential(ctx context.Context, id, field strin
 
 // DeleteModel removes a model from the repository
 func (s *modelService) DeleteModel(ctx context.Context, id string) error {
+	if types.EKStandardEnabled() {
+		return ekgateway.ErrRestricted
+	}
 	logger.Info(ctx, "Start deleting model")
 	logger.Infof(ctx, "Deleting model ID: %s", id)
 
@@ -574,6 +599,9 @@ func (s *modelService) getModelUsageDetails(
 // GetEmbeddingModel retrieves and initializes an embedding model instance
 // Takes a model ID and returns an Embedder interface implementation
 func (s *modelService) GetEmbeddingModel(ctx context.Context, modelId string) (embedding.Embedder, error) {
+	if types.EKStandardEnabled() {
+		return ekgateway.Embedding(ctx, modelId)
+	}
 	// Get the model details
 	model, err := s.GetModelByID(ctx, modelId)
 	if err != nil {
@@ -604,6 +632,9 @@ func (s *modelService) GetEmbeddingModel(ctx context.Context, modelId string) (e
 // This is used for cross-tenant knowledge base sharing where the embedding model from
 // the source tenant must be used to ensure vector compatibility
 func (s *modelService) GetEmbeddingModelForTenant(ctx context.Context, modelId string, tenantID uint64) (embedding.Embedder, error) {
+	if types.EKStandardEnabled() {
+		return ekgateway.Embedding(ctx, modelId)
+	}
 	// Check if model ID is empty
 	if modelId == "" {
 		logger.Error(ctx, "Model ID is empty")
@@ -651,6 +682,9 @@ func (s *modelService) GetEmbeddingModelForTenant(ctx context.Context, modelId s
 // GetRerankModel retrieves and initializes a reranking model instance
 // Takes a model ID and returns a Reranker interface implementation
 func (s *modelService) GetRerankModel(ctx context.Context, modelId string) (rerank.Reranker, error) {
+	if types.EKStandardEnabled() {
+		return nil, ekgateway.ErrRestricted
+	}
 	// Get the model details
 	model, err := s.GetModelByID(ctx, modelId)
 	if err != nil {
@@ -680,6 +714,9 @@ func (s *modelService) GetRerankModel(ctx context.Context, modelId string) (rera
 // GetChatModel retrieves and initializes a chat model instance
 // Takes a model ID and returns a Chat interface implementation
 func (s *modelService) GetChatModel(ctx context.Context, modelId string) (chat.Chat, error) {
+	if types.EKStandardEnabled() {
+		return ekgateway.Chat(ctx, modelId)
+	}
 	// Check if model ID is empty
 	if modelId == "" {
 		logger.Error(ctx, "Model ID is empty")
@@ -721,6 +758,9 @@ func (s *modelService) GetChatModel(ctx context.Context, modelId string) (chat.C
 
 // GetVLMModel retrieves and initializes a vision language model instance.
 func (s *modelService) GetVLMModel(ctx context.Context, modelId string) (vlm.VLM, error) {
+	if types.EKStandardEnabled() {
+		return nil, ekgateway.ErrRestricted
+	}
 	if modelId == "" {
 		return nil, errors.New("model ID cannot be empty")
 	}
@@ -761,6 +801,9 @@ func (s *modelService) GetVLMModel(ctx context.Context, modelId string) (vlm.VLM
 
 // GetASRModel retrieves and initializes an automatic speech recognition model instance.
 func (s *modelService) GetASRModel(ctx context.Context, modelId string) (asr.ASR, error) {
+	if types.EKStandardEnabled() {
+		return nil, ekgateway.ErrRestricted
+	}
 	if modelId == "" {
 		return nil, errors.New("model ID cannot be empty")
 	}

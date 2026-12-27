@@ -183,6 +183,9 @@ func (s *sessionService) resolveChatModelID(
 			logger.Infof(ctx, "Using request's summary model override: %s", summaryModelID)
 			return summaryModelID, nil
 		}
+		if types.EKStandardEnabled() {
+			return "", ErrModelNotFound
+		}
 		logger.Warnf(ctx, "Request provided invalid summary model ID %s, falling back", summaryModelID)
 	}
 	if configuredAgentModelID != "" {

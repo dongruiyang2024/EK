@@ -10,7 +10,9 @@ import (
 )
 
 // Opt in only in an isolated environment until chat and history are covered.
-func KBPolicyPreviewEnabled() bool { return os.Getenv("EK_KB_PERMISSIONS_PREVIEW") == "true" }
+func KBPolicyPreviewEnabled() bool {
+	return types.EKStandardEnabled() || os.Getenv("EK_KB_PERMISSIONS_PREVIEW") == "true"
+}
 
 type KBRight uint8
 

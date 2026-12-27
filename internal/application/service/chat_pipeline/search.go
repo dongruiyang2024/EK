@@ -444,6 +444,10 @@ func (p *PluginSearch) searchByTargets(
 			if modelKey != "" && !disableVector {
 				emb, err := p.knowledgeBaseService.GetQueryEmbedding(ctx, targets[0].KnowledgeBaseID, queryText)
 				if err != nil {
+					if types.EKStandardEnabled() {
+						recordError(err)
+						return
+					}
 					searchableTargets = make([]*types.SearchTarget, 0, len(targets))
 					for _, target := range targets {
 						kb := kbMap[target.KnowledgeBaseID]

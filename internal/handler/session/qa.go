@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	stderrors "errors"
 	"fmt"
+	"github.com/Tencent/WeKnora/internal/ekgateway"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1553,6 +1554,9 @@ func (h *Handler) executeQA(reqCtx *qaRequestContext, mode qaMode, generateTitle
 				message := serviceErr.Error()
 				if mode == qaModeNormal && access.KBPolicyPreviewEnabled() {
 					message = "回答生成失败，请稍后再试"
+					if safe := ekgateway.PublicError(serviceErr); safe != "" {
+						message = safe
+					}
 					if appErr, ok := errors.IsAppError(serviceErr); ok && appErr.HTTPCode == http.StatusForbidden {
 						message = appErr.Message
 					}

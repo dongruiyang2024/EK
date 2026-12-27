@@ -14,10 +14,6 @@ import (
 	"time"
 )
 
-func Enabled() bool {
-	return os.Getenv("EK_GATEWAY_URL") != "" || os.Getenv("EK_DEPLOYMENT_TOKEN") != ""
-}
-
 var (
 	ErrCredentials  = errors.New("企业模型服务凭据无效，请联系管理员")
 	ErrUnavailable  = errors.New("企业模型服务暂时无法连接")
@@ -38,18 +34,27 @@ func Connection() (string, string, error) {
 
 func NoRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
-func Account(ctx context.Context, query url.Values) (json.RawMessage, error) {
+func Account(ctx context.Context, calls bool, query url.Values) (json.RawMessage, error) {
 	base, token, e := Connection()
 	if e != nil {
 		return nil, e
 	}
 	allowed := url.Values{}
+	path := "/api/v1/ek/account"
+	if calls {
+		path = "/api/v1/ek/calls"
+		for _, key := range []string{"from", "to", "space", "initiator", "purpose", "operation_id"} {
+			if value := query.Get(key); value != "" {
+				allowed.Set(key, value)
+			}
+		}
+	}
 	for _, key := range []string{"before"} {
 		if value := query.Get(key); value != "" {
 			allowed.Set(key, value)
 		}
 	}
-	req, e := http.NewRequestWithContext(ctx, "GET", base+"/api/v1/ek/account?"+allowed.Encode(), nil)
+	req, e := http.NewRequestWithContext(ctx, "GET", base+path+"?"+allowed.Encode(), nil)
 	if e != nil {
 		return nil, ErrCredentials
 	}
@@ -66,8 +71,18 @@ func Account(ctx context.Context, query url.Values) (json.RawMessage, error) {
 	var result struct {
 		Data json.RawMessage `json:"data"`
 	}
-	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&result) != nil || len(result.Data) == 0 || result.Data[0] != '{' || strings.Contains(string(result.Data), token) {
+	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&result) != nil || len(result.Data) == 0 || (!calls && result.Data[0] != '{' || calls && result.Data[0] != '[') || strings.Contains(string(result.Data), token) {
 		return nil, ErrUnavailable
 	}
 	return result.Data, nil
+}
+
+// PublicError excludes raw transport and provider responses.
+func PublicError(err error) string {
+	for _, safe := range []error{ErrCredentials, ErrInsufficient, ErrUnavailable, ErrReplay, ErrRate, ErrRestricted} {
+		if errors.Is(err, safe) {
+			return safe.Error()
+		}
+	}
+	return ""
 }

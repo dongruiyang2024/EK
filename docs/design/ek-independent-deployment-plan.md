@@ -150,3 +150,13 @@
 网关开发分支为 `api-product/feat/ek-enterprise-billing`，首个迁移为 `185_ek_companies.sql`。在运营后台「EK 企业账户」绑定专用 OpenAI 分组密钥 ID，每个企业单独签发凭据。重签、停用只影响后续访问，不改余额。对公入账精确到分，账本以百万分之一元存储。入账前核实收款账户、银行流水号、企业和到账时间。冲正须填原因，可用余额不足时停止并人工核对。
 
 EK 后端从环境变量读取 `EK_GATEWAY_URL` 和 `EK_DEPLOYMENT_TOKEN`。仅系统管理员可从设置的「企业账户」查账。客户侧不开放任何写账接口。网关用 `EK_TEST_PG` 指向隔离 PostgreSQL 后执行 `go test -count=1 ./internal/ekbilling`，EK 执行 `go test -run TestEKAccountAccess ./internal/handler`。已验证跨企业流水、余额回滚、凭据轮换、只读查询及重定向拒绝。未录入实际银行凭证。
+
+### 06 网关结算
+
+网关功能分支见 `d2e05f6e3`。迁移 186 后按该仓库 `backend/internal/ekbilling/README.md` 配价。无默认商业费率。按次合计向上取整到微元，进程中断超过一小时可人工核对，均为待确认的测试口径。用隔离 PostgreSQL 和模拟上游验证 1 元并发样本、重放、断流、释放、手工核对、密钥轮换和普通用户计费。真实渠道的流式用量与模型硬上限仍须供应商验证。
+
+### 07 内置模型与明细
+
+标准环境明确设置 `EK_STANDARD=true`。配置企业地址或部署凭据也会启用相同限制。配套设置 `EK_CHAT_MODEL`、`EK_EMBEDDING_MODEL`、`EK_EMBEDDING_DIMENSION`。标准版始终启用文档权限。请求限定文本，问答、改写、会话标题、查询向量分别按 `knowledge_qa`、`query_rewrite`、`session_title`、`query_embedding` 定价。未指定输出预算时请求上限 2048 token。旧模型 ID 不可复用，模型或向量维度变化必须事先核算重建成本。配置失效时不回退到客户密钥。系统管理员在「企业账户」按日期、空间、发起人、用途或操作号查账。操作分组金额显示本页小计。
+
+运行 `go test -count=1 -run TestEK ./internal/ekgateway ./internal/application/service ./internal/router ./internal/handler` 验证本机模拟端点、凭据隔离、旧绑定、直连接口与错误提示。未接外部商业模型。生产开放前仍须按第 5 节核实实账及数据外发。

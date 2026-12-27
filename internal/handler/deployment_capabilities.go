@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Tencent/WeKnora/internal/ekgateway"
 	"github.com/Tencent/WeKnora/internal/sandbox"
+	"github.com/Tencent/WeKnora/internal/types"
 	"github.com/gin-gonic/gin"
 )
 
@@ -112,7 +112,7 @@ func BuildDeploymentCapabilities(
 			"integrations.embed":      supportedDeploymentCapability(available.Embed),
 			"integrations.api":        supportedDeploymentCapability(available.API),
 			"integrations.mcpserver":  supportedDeploymentCapability(available.MCPServer),
-			"settings.ek_account":     supportedDeploymentCapability(ekgateway.Enabled()),
+			"settings.ek_account":     supportedDeploymentCapability(types.EKStandardEnabled()),
 			"settings.mcp":            supportedDeploymentCapability(available.MCP),
 			"settings.websearch":      supportedDeploymentCapability(available.WebSearch),
 			"settings.vectorstore":    supportedDeploymentCapability(available.VectorStore),

@@ -6,6 +6,11 @@ import (
 	"strings"
 )
 
+// EKStandardEnabled also covers partially configured installations. Never fall back to tenant credentials.
+func EKStandardEnabled() bool {
+	return os.Getenv("EK_STANDARD") == "true" || os.Getenv("EK_GATEWAY_URL") != "" || os.Getenv("EK_DEPLOYMENT_TOKEN") != ""
+}
+
 // EnvLanguage returns the WEKNORA_LANGUAGE environment variable value, or empty string if unset.
 func EnvLanguage() string {
 	return strings.TrimSpace(os.Getenv("WEKNORA_LANGUAGE"))
