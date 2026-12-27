@@ -3,9 +3,9 @@
 - Host: `101.37.90.139` (`i-bp1cgr3znqcdryh1beuw`).
 - Public origin: `https://ek.syncmind.cn`.
 - Server directory: `/data/services/ek`.
-- Deployed repository snapshot: `804ec516c673c95a4da4bc2e47f2f35c2321b6e4` (`main`).
-- Runtime: `ek-app:804ec516`, `ek-ui:804ec516`, and `ek-docreader:804ec516`,
-  built from that snapshot on the previously verified v0.8.3 runtime bases.
+- Deployed repository snapshot is `052735e8b321a8ecc5db1a0da1408145661a5a17` on `main`.
+- Runtime images are `ek-app:052735e8`, `ek-ui:052735e8`, and the unchanged
+  `ek-docreader:804ec516`.
 - Services: frontend, app, docreader, ParadeDB, Redis.
 - Docker/containerd storage is on the server's `/data` disk.
 
@@ -34,7 +34,46 @@ Compare the SHA-256 of the HTTPS response with the source file. HTML updates
 require no Nginx reload or application rebuild. Keep the rest of `docs/` outside
 the web root.
 
-## Current release — 2026-11-02
+## Current release — 2026-12-27
+
+`/data/services/ek/source` links to `releases/052735e8/source`. Only the app
+and frontend images changed. The release retains the production environment,
+configuration, model connections, storage, and loopback ports. The PostgreSQL,
+Redis, and Docreader containers kept their original IDs.
+
+This site still uses its existing access rules and model connections.
+`EK_KB_PERMISSIONS_PREVIEW` and `EK_STANDARD` remain off. Migration 129 adds
+the permission table without granting or revoking access. Before enabling the
+new policy, review existing library ownership and historical answers without
+source metadata. Before switching to enterprise billing, provision the enterprise
+account, rates and model settings, then verify real usage and charges as described
+in the [deployment plan](../../docs/design/ek-independent-deployment-plan.md).
+
+The build used Go 1.27.5, the `anydoc` tag, the unchanged AnyDoc archive from
+804ec516, and the matching Debian `libsqlite3-dev` headers in a temporary
+build container. Frontend type checks, 25 frontend tests and targeted Go
+tests across ten packages passed. The migration ran twice on a restored
+database copy. Production reports version `129` with `dirty=false`.
+
+With the backend stopped, the backup script saved the database, files and
+configuration in `/data/services/ek/backups/20261227-142841`. The dump and
+file archive were checked before switching. Retain that backup, the prior
+release at `releases/804ec516` and the corresponding images for recovery.
+For a full rollback, follow the database recovery precautions below.
+
+Post-release checks covered public HTML and assets, the presentation, admin
+sign-in, invite-only registration, protected APIs, model listings, Redis, and
+Word parsing through Docreader. No paid model calls were made. To repeat the
+checks on the server, run
+
+```sh
+cd /data/services/ek/releases/052735e8
+python3 verify-release.py
+docker exec -i WeKnora-docreader /app/.venv/bin/python - < verify-docreader.py
+/data/services/ek/ekctl ps
+```
+
+## Previous release — 2026-11-02
 
 The full application was manually upgraded from the v0.8.3 backend and
 `fb97179f` frontend to `804ec516`. No automated deployment pipeline was added.
